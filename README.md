@@ -1,6 +1,6 @@
 | **CS 166 Final Project** · [Project info](https://github.com/AlexKautz/CS-166-Final-Project/blob/project_info/README.md) |
 |:---|
-| **`cluster_fixes`**: DreaMS with the changes and Slurm scripts needed to train and evaluate it on the Tufts HPC cluster. |
+| **`gated`**: Method B work branch for the SwiGLU and gated-attention changes, currently identical to `cluster_fixes`. |
 
 | **CS 166 Final Project** · [Project info](https://github.com/AlexKautz/CS-166-Final-Project/blob/project_info/README.md) |
 |:---|
