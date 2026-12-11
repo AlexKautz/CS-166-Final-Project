@@ -1,4 +1,4 @@
-"""Shared helpers for the checkpoint comparison (see ../TESTING_PLAN.md)."""
+"""Shared helpers for the checkpoint comparison (tests and statistics are described in results_analysis.md on the project_info branch)."""
 from pathlib import Path
 import numpy as np
 import pandas as pd
