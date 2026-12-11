@@ -13,7 +13,7 @@ were explored earlier and are not part of this project.
 |:---|:---|
 | Code change and flag | done |
 | Local checks on a Mac (below) | done |
-| Smoke test on the cluster (`cluster/smoke_gated.sbatch`) | written, not run yet |
+| Smoke test on the cluster (`cluster/smoke_gated.sbatch`, below) | done, passed |
 | Pre-training of the gated model | not started |
 | Evaluation against our trained DreaMS and the released DreaMS | not started |
 
@@ -75,16 +75,28 @@ so the evaluation code needs no change: it rebuilds whichever block the checkpoi
 | Gated checkpoint: `ffn_type = swiglu` saved, `gate_proj` in every layer | yes |
 | Evaluation code on the gated checkpoint: `embed.py`, and one epoch of `finetune.py --smoke` | both run |
 
-These checks show that the code runs and that the default is untouched. They say nothing about whether gating helps.
+## Cluster smoke test (done)
+
+`cluster/smoke_gated.sbatch` ran as job 8220735 on one GPU and completed in 2 min 45 s with no errors.
+
+| Step | Result |
+|:---|:---|
+| Preflight | one GPU visible; Python imports this checkout |
+| Pre-training of the gated model (paper settings, 8 batches × 2 epochs) | finished |
+| Checkpoint | `ffn_type = swiglu`, 7 gate matrices of 2730 × 1024, 116,043,090 values (as on the Mac) |
+| `embed.py` on the gated checkpoint | 463 spectra embedded |
+
+The local checks and the smoke test show that the code runs, on the Mac and on the cluster, and that the default is
+untouched. They say nothing about whether gating helps: the smoke run is 16 training steps.
 
 ## Next
 
-1. Run `cluster/smoke_gated.sbatch` on the cluster.
-2. Pre-train the gated model.
-3. Add it to `cluster/eval/slurm/models.sh` and run the evaluation. The results fill the *pending* cells of
+1. Pre-train the gated model.
+2. Add it to `cluster/eval/slurm/models.sh` and run the evaluation. The results fill the *pending* cells of
    [`results_analysis.md`](results_analysis.md).
 
 ## Change log
 
 - **2026-12-11.** Added the SwiGLU feed-forward block and `--ffn_type` (`layers.py`, `train_argparse.py`), the
-  `FFN_TYPE` switch in `cluster/pretrain.sbatch`, and `cluster/smoke_gated.sbatch`.
+  `FFN_TYPE` switch in `cluster/pretrain.sbatch`, and `cluster/smoke_gated.sbatch`. The smoke test passed on the
+  cluster the same day (job 8220735).
