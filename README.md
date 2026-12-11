@@ -4,7 +4,7 @@
 
 # CS 166 Final Project
 
-**Author:** Alex Kautz
+**Authors:** Alex Kautz, Maya Deen, Aditya Gupta, and Claude by Anthropic
 
 Extending DreaMS, a transformer for MS/MS spectra (Bushuiev et al., *Nature Biotechnology* 2025). This repository is a fork of [pluskal-lab/DreaMS](https://github.com/pluskal-lab/DreaMS).
 
