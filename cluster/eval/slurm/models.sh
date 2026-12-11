@@ -1,6 +1,13 @@
-# Models compared in the eval. Sourced by the sbatch scripts. name|kind|checkpoint path on the cluster
-PRE=$DREAMS_ROOT/code/DreaMS/dreams/models/pretrained
-RUN=$DREAMS_ROOT/runs/SSL/full_7645801
+# Models compared in the evaluation, and where inputs and outputs live. Sourced by the eval .sbatch files.
+source "${SLURM_SUBMIT_DIR:-$PWD}/cluster/env.sh"
+
+PRE=$PRETRAINED_DIR
+RUN=${PRETRAIN_RUN:-$RUNS_DIR/SSL/full_7645801}   # folder with our own pre-training checkpoints
+EVAL=$REPO/cluster/eval                           # evaluation code (this repo)
+OUT=${EVAL_OUT:-$RUNS_DIR/eval}                   # embeddings, results, fine-tune runs (scratch)
+DATA=$DATA_DIR/auxiliary/MassSpecGym_MurckoHist_split.hdf5
+
+# name|kind|checkpoint
 MODELS=(
   "released_ssl|ssl|$PRE/ssl_model.ckpt"
   "mine_372k|ssl|$RUN/last.ckpt"
@@ -12,5 +19,3 @@ MODELS=(
 # the two backbones that get fine-tuned in Test 1b
 FINETUNE_MODELS=("released_ssl|$PRE/ssl_model.ckpt" "mine_372k|$RUN/last.ckpt")
 FINETUNE_SEEDS=(3407 3408 3409)
-EVAL=$DREAMS_ROOT/eval_job7645801_vs_released
-DATA=$DREAMS_ROOT/datasets/GeMS/data/auxiliary/MassSpecGym_MurckoHist_split.hdf5

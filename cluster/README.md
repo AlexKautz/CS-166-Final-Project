@@ -1,12 +1,31 @@
 # Running DreaMS on the Tufts HPC cluster
 
-- `pretrain.sbatch`: full GeMS-A10 pre-training (8 x A100, paper hyper-parameters).
-- `eval/`: evaluation of a pre-trained checkpoint against the released DreaMS model.
+The code runs from this checkout. Large files (datasets, checkpoints, outputs) live on scratch.
+All paths are set in one place, [`env.sh`](env.sh), and every one can be overridden at submit time.
+
+| Variable | Default | Holds |
+|:---|:---|:---|
+| `REPO` | this checkout | code |
+| `DREAMS_ROOT` | `/cluster/scratch/$USER/DreaMS` | everything large |
+| `DATA_DIR` | `$DREAMS_ROOT/datasets/GeMS/data` | GeMS mirror (GeMS-A10, MassSpecGym split) |
+| `RUNS_DIR` | `$DREAMS_ROOT/runs` | pre-training runs (`SSL/`) and evaluation outputs (`eval/`) |
+| `PRETRAINED_DIR` | `$REPO/dreams/models/pretrained` | released `ssl_model.ckpt`, `embedding_model.ckpt` |
+| `PRETRAIN_RUN` | `$RUNS_DIR/SSL/full_7645801` | our checkpoints to evaluate |
+| `EVAL_OUT` | `$RUNS_DIR/eval` | embeddings, results, fine-tune runs |
+
+## Files
+- `pretrain.sbatch`: full GeMS-A10 pre-training (8 x A100, paper hyper-parameters, 48 h).
+- `eval/`: evaluation of pre-trained checkpoints against the released DreaMS model.
   - `eval/TESTING_PLAN.md`: what is tested and why (Tests 1a, 1b and 2).
   - `eval/scripts/`: Python scripts (embeddings, linear probe, similarity, fine-tuning, scoring).
-  - `eval/slurm/`: Slurm jobs `1_embed` to `5_finetune_metrics`; `models.sh` lists the checkpoints to compare.
+  - `eval/slurm/`: jobs `1_embed` to `5_finetune_metrics`; `models.sh` lists the checkpoints to compare.
+- `logs/`: Slurm `.out`/`.err` files (not tracked by git).
 
-Before submitting:
+## Before submitting
 1. Replace `<YOUR_TUFTS_EMAIL>` in each `.sbatch` file with your own address (or delete the `--mail-*` lines).
-2. Set `DREAMS_ROOT` to your scratch folder, e.g. `export DREAMS_ROOT=/cluster/scratch/$USER/DreaMS`.
-3. The Slurm jobs expect the evaluation folder at `$DREAMS_ROOT/eval_job7645801_vs_released`; copy `cluster/eval/` there or edit `EVAL` in `eval/slurm/models.sh`.
+2. `cd` to the root of this repository and submit from there:
+   ```bash
+   sbatch cluster/pretrain.sbatch
+   sbatch cluster/eval/slurm/1_embed.sbatch
+   ```
+3. To use other locations, override variables, e.g. `sbatch --export=ALL,EVAL_OUT=$DREAMS_ROOT/eval_job7645801_vs_released cluster/eval/slurm/2_analysis.sbatch`.
