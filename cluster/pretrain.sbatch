@@ -1,4 +1,6 @@
 #!/bin/bash -l
+# Full GeMS-A10 pre-training with the paper's hyper-parameters (8 x A100, 48 h). Settings of our job 7645801.
+# Submit from the repo root:  sbatch cluster/pretrain.sbatch
 #SBATCH -J dreams-pretrain
 #SBATCH -p gpu
 #SBATCH -N 1
@@ -7,25 +9,25 @@
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=740g
 #SBATCH -t 2-00:00:00
-#SBATCH --output=%x-%j.out
-#SBATCH --error=%x-%j.err
+#SBATCH --output=cluster/logs/%x-%j.out
+#SBATCH --error=cluster/logs/%x-%j.err
 #SBATCH --mail-type=ALL
 #SBATCH --mail-user=<YOUR_TUFTS_EMAIL>   # fill in before running sbatch
 
-# Needs DREAMS_ROOT set first, e.g. export DREAMS_ROOT=/cluster/scratch/$USER/DreaMS
 module purge
 module load uv/0.9.18
-export HF_HUB_OFFLINE=1
-cd $DREAMS_ROOT/code/DreaMS
+set -euo pipefail   # after module load: module scripts trip over -u
+source "${SLURM_SUBMIT_DIR:-$PWD}/cluster/env.sh"
+cd "$REPO"
 nvidia-smi
-df -H $DREAMS_ROOT | tail -1
+df -H "$DREAMS_ROOT" | tail -1
 # Preflight: stops in about a minute if the install or the GPUs are wrong
-uv run python -c "import torch, dreams; n = torch.cuda.device_count(); print('torch', torch.__version__, 'GPUs', n); assert n == 8" || exit 1
+uv run python -c "import torch, dreams; n = torch.cuda.device_count(); print('torch', torch.__version__, 'GPUs', n); assert n == 8"
 
 srun --export=ALL uv run python dreams/training/train.py \
-  --project_name $DREAMS_ROOT/runs/SSL --job_key full_$SLURM_JOB_ID --run_name full_$SLURM_JOB_ID --no_wandb \
+  --project_name "$RUNS_DIR/SSL" --job_key "full_$SLURM_JOB_ID" --run_name "full_$SLURM_JOB_ID" --no_wandb \
   --train_regime pre-training \
-  --dataset_pth $DREAMS_ROOT/datasets/GeMS/data/GeMS_A/GeMS_A10.hdf5 \
+  --dataset_pth "$DATA_DIR/GeMS_A/GeMS_A10.hdf5" \
   --train_objective mask_mz_hot --hot_mz_bin_size 0.05 --frac_masks 0.3 \
   --mask_peaks --mask_intens_strategy intens_p --ret_order_loss_w 0.2 \
   --dformat A --model DreaMS --max_peaks_n 60 --prec_intens 1.1 \

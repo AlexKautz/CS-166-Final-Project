@@ -129,7 +129,7 @@ The fp64 estimates for the A100 are the shakiest numbers in this table. On the c
 
 If the tests run on the cluster: scratch is at 30 / 100 GB, so the extra 3.1 GB is fine.
 
-Everything goes in `~/Code/DreaMS/runs/eval_job7645801_vs_released/`: `scripts/`, `results/` (CSVs), `figures/`, and `report/report.tex` → `report.pdf`.
+The code is in `cluster/eval/` (`scripts/`, `slurm/`); outputs (`emb/`, `results/` CSVs, `finetune/`) go to `$EVAL_OUT` on scratch (see `cluster/README.md`).
 
 **Report outline:** summary verdict → setup (the model table above) → Test 1a → Test 1b → Test 2 → caveats → reproduction commands.
 
