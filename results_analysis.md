@@ -28,7 +28,7 @@ Each comparison answers a different question:
 
 - **2 vs. 1:** our model matches the real one after fine-tuning and is about 1% worse on frozen embeddings. The gap
   is small but outside the noise. Our pipeline reproduces DreaMS closely enough to serve as the baseline.
-- **3 vs. 2:** not known yet. The gated model has not been trained.
+- **3 vs. 2:** not known yet. The gated feed-forward network is implemented, but the gated model has not been trained.
 
 All numbers below come from the files in [`results/data/`](results/data/) and can be recomputed with:
 
@@ -51,7 +51,7 @@ the same data, hyper-parameters and pipeline as model 2, and differ only in the 
 |:---|:---|:---|:---|
 | Checkpoint | `ssl_model.ckpt` | `last.ckpt` of job 7645801 | pending |
 | Feed-forward block | standard | standard | gated (SwiGLU) |
-| Parameters | 116 M | 116 M | pending |
+| Parameters | 116.06 M | 116.06 M | 116.04 M |
 | Optimizer steps | 71,500 | 372,000 | pending |
 | Passes over GeMS-A10 | ≈ 6.4 | ≈ 33 | pending |
 | Learning rate at stop | 2.6e-5 | 1.2e-5 | pending |

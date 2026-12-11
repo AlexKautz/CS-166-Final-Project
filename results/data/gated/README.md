@@ -1,7 +1,7 @@
 # Gated model results: not available yet
 
-This folder is a placeholder. The gated model (DreaMS with a SwiGLU feed-forward network) has not been pre-trained
-or evaluated yet; see [`gated_changes.md`](../../../gated_changes.md).
+This folder is a placeholder. The gated model (DreaMS with a SwiGLU feed-forward network) is implemented on the
+`gated` branch but has not been pre-trained or evaluated yet; see [`gated_changes.md`](../../../gated_changes.md).
 
 ## The model
 
