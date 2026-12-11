@@ -1,6 +1,6 @@
 | **CS 166 Final Project** · [Project info](https://github.com/AlexKautz/CS-166-Final-Project/blob/project_info/README.md) |
 |:---|
-| **`gated`**: Work branch for gating the feed-forward network (SwiGLU), currently identical to `cluster_fixes`. |
+| **`gated`**: `cluster_fixes` plus a gated (SwiGLU) feed-forward network, switched on with `--ffn_type swiglu`. |
 
 <h1 align="center">DreaMS (Deep Representations Empowering the Annotation of Mass Spectra)</h1>
 

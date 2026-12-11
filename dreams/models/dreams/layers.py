@@ -141,30 +141,50 @@ class MultiheadAttention(nn.Module):
 
 
 class FeedForward(nn.Module):
-    """FeedForward"""
+    """
+    Position-wise feed-forward block of a transformer layer.
+
+    ffn_type 'relu' (default, the original DreaMS):  out_proj(relu(in_proj(x))), hidden size 4 * d_model.
+    ffn_type 'swiglu' (gated; Shazeer, 2020):        out_proj(silu(gate_proj(x)) * in_proj(x)).
+    The gate is a third weight matrix, so the SwiGLU hidden size is 2/3 of the original (8/3 * d_model),
+    which keeps the number of parameters the same.
+    """
     def __init__(self, args):
         super(FeedForward, self).__init__()
         self.dropout = args.ff_dropout
         self.d_model = args.d_model
-        self.ff_dim = 4 * args.d_model
+        # Checkpoints saved before the flag existed have no ffn_type: they are 'relu'
+        self.ffn_type = getattr(args, 'ffn_type', 'relu')
+        if self.ffn_type == 'relu':
+            self.ff_dim = 4 * args.d_model
+        elif self.ffn_type == 'swiglu':
+            self.ff_dim = 8 * args.d_model // 3
+        else:
+            raise ValueError(f'Unknown ffn_type "{self.ffn_type}". Use "relu" or "swiglu".')
         self.use_transformer_bias = not args.no_transformer_bias
 
         self.in_proj = nn.Linear(self.d_model, self.ff_dim, bias=self.use_transformer_bias)
         self.out_proj = nn.Linear(self.ff_dim, self.d_model, bias=self.use_transformer_bias)
+        projs = [self.in_proj, self.out_proj]
+        if self.ffn_type == 'swiglu':
+            self.gate_proj = nn.Linear(self.d_model, self.ff_dim, bias=self.use_transformer_bias)
+            projs.append(self.gate_proj)
 
         # initializing
         mean = 0
         std = (2 / (self.ff_dim + self.d_model)) ** 0.5
-        nn.init.normal_(self.in_proj.weight, mean=mean, std=std)
-        nn.init.normal_(self.out_proj.weight, mean=mean, std=std)
-        if self.use_transformer_bias:
-            nn.init.constant_(self.in_proj.bias, 0.)
-            nn.init.constant_(self.out_proj.bias, 0.)
+        for proj in projs:
+            nn.init.normal_(proj.weight, mean=mean, std=std)
+            if self.use_transformer_bias:
+                nn.init.constant_(proj.bias, 0.)
 
     def forward(self, x):
-        # my preliminary experiments show all RELU-variants
-        # work the same and slower, RELU FTW!!!
-        y = F.relu(self.in_proj(x))
+        if self.ffn_type == 'swiglu':
+            y = F.silu(self.gate_proj(x)) * self.in_proj(x)
+        else:
+            # my preliminary experiments show all RELU-variants
+            # work the same and slower, RELU FTW!!!
+            y = F.relu(self.in_proj(x))
         y = F.dropout(y, p=self.dropout, training=self.training)
         return self.out_proj(y)
 

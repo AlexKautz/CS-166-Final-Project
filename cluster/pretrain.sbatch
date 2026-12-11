@@ -1,6 +1,7 @@
 #!/bin/bash -l
 # Full GeMS-A10 pre-training with the paper's hyper-parameters (8 x A100, 48 h). Settings of our job 7645801.
 # Submit from the repo root:  sbatch cluster/pretrain.sbatch
+# The same job with the gated (SwiGLU) feed-forward network:  sbatch --export=ALL,FFN_TYPE=swiglu cluster/pretrain.sbatch
 #SBATCH -J dreams-pretrain
 #SBATCH -p gpu
 #SBATCH -N 1
@@ -21,11 +22,13 @@ source "${SLURM_SUBMIT_DIR:-$PWD}/cluster/env.sh"
 cd "$REPO"
 nvidia-smi
 df -H "$DREAMS_ROOT" | tail -1
+echo "feed-forward type: ${FFN_TYPE:-relu}"
 # Preflight: stops in about a minute if the install or the GPUs are wrong
 uv run python -c "import torch, dreams; n = torch.cuda.device_count(); print('torch', torch.__version__, 'GPUs', n); assert n == 8"
 
 srun --export=ALL uv run python dreams/training/train.py \
   --project_name "$RUNS_DIR/SSL" --job_key "full_$SLURM_JOB_ID" --run_name "full_$SLURM_JOB_ID" --no_wandb \
+  --ffn_type "${FFN_TYPE:-relu}" \
   --train_regime pre-training \
   --dataset_pth "$DATA_DIR/GeMS_A/GeMS_A10.hdf5" \
   --train_objective mask_mz_hot --hot_mz_bin_size 0.05 --frac_masks 0.3 \

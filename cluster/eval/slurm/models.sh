@@ -15,6 +15,8 @@ MODELS=(
   "mine_227k|ssl|$RUN/epoch=19-step=227000.ckpt"
   "mine_304k|ssl|$RUN/epoch=26-step=304000.ckpt"
   "mine_356k|ssl|$RUN/epoch=31-step=356000.ckpt"
+  # the gated model, once it is pre-trained (also add it to FINETUNE_MODELS):
+  # "gated_swiglu|ssl|$RUNS_DIR/SSL/full_<jobid>/last.ckpt"
 )
 # the two backbones that get fine-tuned in Test 1b
 FINETUNE_MODELS=("released_ssl|$PRE/ssl_model.ckpt" "mine_372k|$RUN/last.ckpt")

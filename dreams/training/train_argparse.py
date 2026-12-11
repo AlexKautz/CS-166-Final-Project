@@ -95,6 +95,9 @@ def parse_args():
                         choices=['dot-product', 'additive_v', 'additive_fixed'])
     parser.add_argument('--no_transformer_bias', action='store_true')
     parser.add_argument('--no_ffs_bias', action='store_true')
+    parser.add_argument('--ffn_type', type=str, default='relu', choices=['relu', 'swiglu'],
+                        help='Feed-forward block of each transformer layer: "relu" is the original DreaMS, '
+                             '"swiglu" is the gated variant (same parameter count).')
 
     # Model (training, regularization)
     parser.add_argument('--lr', type=float, required=True)
@@ -156,6 +159,7 @@ def val_prep_args(args):
     assert not args.pre_trained_pth or args.model == 'DreaMS' or args.model == 'VanillaBERT'
 
     assert not args.vanilla_transformer or (args.attn_mech == 'dot-product' and not args.graphormer_mz_diffs)
+    assert not args.vanilla_transformer or args.ffn_type == 'relu', '--ffn_type swiglu is not implemented for --vanilla_transformer.'
 
     assert not args.random_fine_tuning_split or 'fine-tuning' in args.train_regime
 

@@ -14,7 +14,10 @@ All paths are set in one place, [`env.sh`](env.sh), and every one can be overrid
 | `EVAL_OUT` | `$RUNS_DIR/eval` | embeddings, results, fine-tune runs |
 
 ## Files
-- `pretrain.sbatch`: full GeMS-A10 pre-training (8 x A100, paper hyper-parameters, 48 h).
+- `pretrain.sbatch`: full GeMS-A10 pre-training (8 x A100, paper hyper-parameters, 48 h). It trains the original
+  DreaMS by default; add `--export=ALL,FFN_TYPE=swiglu` to train the model with the gated feed-forward network.
+- `smoke_gated.sbatch`: 5-minute check on one GPU that the gated model trains, saves a checkpoint, and loads in the
+  evaluation code.
 - `eval/`: evaluation of pre-trained checkpoints against the released DreaMS model.
   - What is tested and why (Tests 1a, 1b and 2), and the results: [`results_analysis.md`](https://github.com/AlexKautz/CS-166-Final-Project/blob/project_info/results_analysis.md) on the `project_info` branch.
   - `eval/scripts/`: Python scripts (embeddings, linear probe, similarity, fine-tuning, scoring).
