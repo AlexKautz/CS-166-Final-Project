@@ -1,11 +1,34 @@
 # Results analysis
 
-**Question.** Does more pre-training make DreaMS better? We pre-trained DreaMS ourselves for 372,000 steps, 5.2× the
-released model's 71,500, and compared the two on downstream tasks. This comparison also fixes the baseline, the
-noise level and the training budget for the Method B (gated) variants, whose results will go in the last section.
+**Question.** Does gating the feed-forward network make DreaMS better? The project changes one thing: the
+feed-forward block of each transformer layer gets a gate (SwiGLU; see [`gated_changes.md`](gated_changes.md)).
+To judge that change, three models are compared on the same downstream tests:
 
-**Answer.** No. After fine-tuning, the two models tie. On frozen embeddings ours is about 1% worse: the gap is small
-but outside the noise. It is already there at 227k steps and does not change up to 372k.
+| # | Model | Name in the data files | What it is | Results |
+|:---|:---|:---|:---|:---|
+| 1 | Real DreaMS | `released_ssl` | the authors' released weights (`ssl_model.ckpt`) | done |
+| 2 | Our trained DreaMS | `mine_372k` | the unchanged architecture, pre-trained by us | done |
+| 3 | Our trained DreaMS, gated | `gated_swiglu` | the same, with the gated feed-forward network | **pending** |
+
+Each comparison answers a different question:
+
+- **2 vs. 1** checks that our training pipeline reproduces the real model. Whatever gap it shows is the cost of
+  "trained by us", and it must not be credited to or blamed on gating.
+- **3 vs. 2** is the effect of gating. Both models come from our pipeline, so this is the comparison that counts.
+- **3 vs. 1** is context: how the gated model stands against the published one.
+
+**Answer so far.**
+
+| Test | Metric (direction) | 1 Real DreaMS | 2 Ours | 3 Ours, gated | 2 vs. 1 | 3 vs. 2 |
+|:---|:---|:---|:---|:---|:---|:---|
+| 1a Linear probe | mean norm. MAE (↓) | 0.0652 | 0.0662 | pending | worse (+1.5%) | pending |
+| 1b Fine-tuning | mean norm. MAE (↓) | 0.0599 | 0.0593 | pending | no difference | pending |
+| 2 Similarity | top-1 same molecule (↑) | 0.883 | 0.875 | pending | worse (−0.9%) | pending |
+| 2 Similarity | Spearman, stratified (↑) | 0.676 | 0.669 | pending | no difference | pending |
+
+- **2 vs. 1:** our model matches the real one after fine-tuning and is about 1% worse on frozen embeddings. The gap
+  is small but outside the noise. Our pipeline reproduces DreaMS closely enough to serve as the baseline.
+- **3 vs. 2:** not known yet. The gated model has not been trained.
 
 All numbers below come from the files in [`results/data/`](results/data/) and can be recomputed with:
 
@@ -19,28 +42,33 @@ The script writes [`results/output/summary.md`](results/output/summary.md) with 
 
 ## 1. Pre-training
 
-Both models have the same architecture (7 layers, 8 heads, d = 1024, 116 M parameters) and the same
+Models 1 and 2 have the same architecture (7 layers, 8 heads, d = 1024, 116 M parameters) and the same
 hyper-parameters: batch 8 × 256, learning rate 1e-4 with the Noam schedule, 30% masking, 60 peaks, seed 3402.
-Our run used 8 × A100 on the Tufts HPC cluster (job 7645801) and stopped at the 48-hour limit.
+Our run used 8 × A100 on the Tufts HPC cluster (job 7645801) and stopped at the 48-hour limit. Model 3 will use
+the same data, hyper-parameters and pipeline as model 2, and differ only in the feed-forward block.
 
-| | Released (`ssl_model.ckpt`) | Ours (`last.ckpt`) | Ratio |
+| | 1 Real DreaMS | 2 Ours | 3 Ours, gated |
 |:---|:---|:---|:---|
-| Optimizer steps | 71,500 | 372,000 | 5.2× |
-| Passes over GeMS-A10 | ≈ 6.4 | ≈ 33 | 5.2× |
-| Learning rate at stop | 2.6e-5 | 1.2e-5 | 0.44× |
-| Cumulative learning rate (Σ ηₜ) | 3.0 | 7.9 | 2.6× |
-| Checkpoint chosen by | lowest validation loss (2.600) | last step (training loss 2.378 at step 371,000) | |
+| Checkpoint | `ssl_model.ckpt` | `last.ckpt` of job 7645801 | pending |
+| Feed-forward block | standard | standard | gated (SwiGLU) |
+| Parameters | 116 M | 116 M | pending |
+| Optimizer steps | 71,500 | 372,000 | pending |
+| Passes over GeMS-A10 | ≈ 6.4 | ≈ 33 | pending |
+| Learning rate at stop | 2.6e-5 | 1.2e-5 | pending |
+| Cumulative learning rate (Σ ηₜ) | 3.0 | 7.9 | pending |
+| Checkpoint chosen by | lowest validation loss (2.600) | last step (training loss 2.378 at step 371,000) | pending |
 
-- Because the learning rate decays as 1/√step, the extra 300k steps were many small updates in the low-learning-rate
-  tail, not a repeat of the early large ones.
-- The losses cannot be compared. The released model logged validation loss. Ours logged only training loss, which
-  is computed with dropout on, on data seen up to 33 times. Its steady fall (2.426 at 227k → 2.378 at 371k) says
-  nothing about downstream quality, which is why the comparison is made on downstream tasks.
+- Our model trained 5.2× longer than the real one. Because the learning rate decays as 1/√step, the extra 300k
+  steps were many small updates in the low-learning-rate tail, not a repeat of the early large ones.
+- The losses of models 1 and 2 cannot be compared. The real model logged validation loss. Ours logged only training
+  loss, which is computed with dropout on, on data seen up to 33 times. Its steady fall (2.426 at 227k → 2.378 at
+  371k) says nothing about downstream quality, which is why the comparison is made on downstream tasks.
+- Models 2 and 3 will both log training loss from the same pipeline, so their loss curves can be compared.
 
 Data: [`results/data/pretraining/`](results/data/pretraining/). These are the loss histories stored in the two
 checkpoint files.
 
-## 2. How the models were evaluated
+## 2. How the models are evaluated
 
 The data is the MassSpecGym spectra (231k) with their Murcko-histogram train/validation split. The validation fold
 has 45,185 spectra of 5,706 molecules, and no molecule appears in both folds. Every model is scored on 11 molecular
@@ -57,113 +85,123 @@ accessibility, Bertz complexity).
 - **Mean normalized MAE:** each property is min-max scaled to [0, 1], its MAE computed, and the 11 MAEs averaged.
 - **Uncertainty, Tests 1a and 2:** a bootstrap over *molecules* (1000 replicates). Each replicate redraws molecules
   with replacement and keeps all their spectra, because spectra of one molecule are not independent.
-- **Paired differences:** model − released, with the same replicate applied to both models before subtracting.
+- **Paired differences:** the same replicate is applied to both models before subtracting.
 - **Uncertainty, Test 1b:** each seed is a pair (both backbones fine-tuned with that seed). The interval is a 95%
   t-interval over the 3 paired differences.
 - **Decision rule:** a difference counts only if its 95% interval excludes 0.
 
-**Hypotheses, stated before the results.**
-- **H1, more training helps:** ours is better, and it improves from 227k to 372k.
-- **H0, saturation:** no difference, flat trend.
-- **H2, over-specialization:** ours is worse on some tests, possibly frozen tests worse while fine-tuning recovers.
-
-Reference lines:
-- **released_embedding** is the released model after supervised contrastive fine-tuning. It saw labels, so it is
-  not a fair competitor.
-- **mine_227k / 304k / 356k** are earlier checkpoints of our run, which show the trend.
+**Two differences are reported.**
+- **Δ vs. real** = model − `released_ssl`, for models 2 and 3.
+- **Δ gating** = `gated_swiglu` − `mine_372k`, the effect of the change.
 
 ## 3. Results
 
+Model 3 cells read *pending* until the gated model is trained and evaluated.
+
 ### Test 1a: linear probe (frozen embeddings)
 
-| Model | Mean norm. MAE [95% CI] | Δ vs. released [95% CI] | Verdict |
-|:---|:---|:---|:---|
-| released_ssl | 0.0652 [0.0638, 0.0666] | | |
-| mine_372k | 0.0662 [0.0648, 0.0676] | +0.0010 [+0.0003, +0.0016] | worse |
-| released_embedding | 0.0690 [0.0676, 0.0704] | +0.0038 [+0.0031, +0.0045] | worse |
+| Model | Mean norm. MAE [95% CI] | Δ vs. real [95% CI] | Δ gating [95% CI] | Verdict |
+|:---|:---|:---|:---|:---|
+| 1 Real DreaMS | 0.0652 [0.0638, 0.0666] | | | |
+| 2 Ours | 0.0662 [0.0648, 0.0676] | +0.0010 [+0.0003, +0.0016] | | worse than real |
+| 3 Ours, gated | pending | pending | pending | pending |
 
-Ours is about 1.5% worse, a small but real gap. The contrastively fine-tuned released_embedding is the worst here:
-supervised fine-tuning reshaped the space for retrieval, not for linear read-out of properties.
+Ours is about 1.5% worse than the real model, a small but real gap.
 
 ### Test 1b: fine-tuning (whole network, 20 epochs, 3 seeds)
 
-| Model | Mean norm. MAE (mean ± sd over seeds) | Δ vs. released [95% t-interval] | Verdict |
-|:---|:---|:---|:---|
-| released_ssl | 0.0599 ± 0.0003 | | |
-| mine_372k | 0.0593 ± 0.0005 | −0.0006 [−0.0023, +0.0011] | no difference |
+| Model | Mean norm. MAE (mean ± sd over seeds) | Δ vs. real [95% t-interval] | Δ gating [95% t-interval] | Verdict |
+|:---|:---|:---|:---|:---|
+| 1 Real DreaMS | 0.0599 ± 0.0003 | | | |
+| 2 Ours | 0.0593 ± 0.0005 | −0.0006 [−0.0023, +0.0011] | | no difference from real |
+| 3 Ours, gated | pending | pending | pending | pending |
 
-None of the 11 properties differs either (all per-property intervals include 0). After fine-tuning, the frozen-test
-deficit disappears.
+None of the 11 properties differs between models 1 and 2 either (all per-property intervals include 0). After
+fine-tuning, the frozen-test deficit disappears.
 
 ### Test 2: embedding similarity vs. molecular similarity
 
-| Metric | released_ssl | mine_372k | Δ [95% CI] | Verdict |
-|:---|:---|:---|:---|:---|
-| Top-1 neighbour is the same molecule | 0.883 | 0.875 | −0.008 [−0.010, −0.006] | worse |
-| Same-molecule AUC | 0.974 | 0.972 | −0.0015 [−0.0026, −0.0006] | worse |
-| Top-1 neighbour Tanimoto | 0.925 | 0.918 | −0.006 [−0.008, −0.005] | worse |
-| Top-1 Tanimoto, other molecules only | 0.322 | 0.321 | −0.001 [−0.004, +0.002] | no difference |
-| Spearman (cosine vs. Tanimoto), random pairs | 0.181 | 0.184 | +0.002 [−0.004, +0.007] | no difference |
-| Spearman, pairs stratified by Tanimoto | 0.676 | 0.669 | −0.007 [−0.016, +0.004] | no difference |
+| Metric (all ↑) | 1 Real | 2 Ours | 3 Ours, gated | Δ ours vs. real [95% CI] | Verdict | Δ gating [95% CI] | Verdict |
+|:---|:---|:---|:---|:---|:---|:---|:---|
+| Top-1 neighbour is the same molecule | 0.883 | 0.875 | pending | −0.008 [−0.010, −0.006] | worse | pending | pending |
+| Same-molecule AUC | 0.974 | 0.972 | pending | −0.0015 [−0.0026, −0.0006] | worse | pending | pending |
+| Top-1 neighbour Tanimoto | 0.925 | 0.918 | pending | −0.006 [−0.008, −0.005] | worse | pending | pending |
+| Top-1 Tanimoto, other molecules only | 0.322 | 0.321 | pending | −0.001 [−0.004, +0.002] | no difference | pending | pending |
+| Spearman (cosine vs. Tanimoto), random pairs | 0.181 | 0.184 | pending | +0.002 [−0.004, +0.007] | no difference | pending | pending |
+| Spearman, pairs stratified by Tanimoto | 0.676 | 0.669 | pending | −0.007 [−0.016, +0.004] | no difference | pending | pending |
 
-Ours is slightly worse at recognizing *the same molecule*, but no different at ranking *different* molecules by
-similarity. released_embedding is best at retrieval (top-1 same molecule 0.899) but much worse on random-pair
-Spearman (0.10). Contrastive training sharpens near neighbours at the cost of the global layout.
+Ours is slightly worse than the real model at recognizing *the same molecule*, but no different at ranking
+*different* molecules by similarity.
 
 Bin-by-bin cosine vs. Tanimoto: [`similarity_bins.csv`](results/data/evaluation/test2_similarity/similarity_bins.csv).
 
-### Trend over our checkpoints
+### Does training length matter? Earlier checkpoints of our run
+
+Model 2 trained 5.2× longer than model 1, so the gap between them could come from training length. Earlier
+checkpoints of our run test that.
 
 | Checkpoint | Step | Probe MAE (↓) | Top-1 same mol. (↑) | Spearman strat. (↑) | Same-mol. AUC (↑) |
 |:---|:---|:---|:---|:---|:---|
-| released_ssl | 71,500 | 0.0652 | 0.883 | 0.676 | 0.974 |
-| mine_227k | 227,000 | 0.0663 | 0.877 | 0.671 | 0.973 |
-| mine_304k | 304,000 | 0.0664 | 0.876 | 0.668 | 0.973 |
-| mine_356k | 356,000 | 0.0663 | 0.875 | 0.671 | 0.972 |
-| mine_372k | 372,000 | 0.0662 | 0.875 | 0.669 | 0.972 |
+| 1 Real DreaMS | 71,500 | 0.0652 | 0.883 | 0.676 | 0.974 |
+| Ours at 227k | 227,000 | 0.0663 | 0.877 | 0.671 | 0.973 |
+| Ours at 304k | 304,000 | 0.0664 | 0.876 | 0.668 | 0.973 |
+| Ours at 356k | 356,000 | 0.0663 | 0.875 | 0.671 | 0.972 |
+| 2 Ours (372k) | 372,000 | 0.0662 | 0.875 | 0.669 | 0.972 |
 
-Flat from 227k to 372k. Whatever separates our model from the released one happened before 227k steps, or comes
-from differences between the two runs (for example how the checkpoint was chosen), not from training length.
+Flat from 227k to 372k. Whatever separates our model from the real one happened before 227k steps, or comes from
+differences between the two runs (for example how the checkpoint was chosen), not from the last 145k steps.
+
+The data files hold one more reference model, `released_embedding` (the real model after supervised contrastive
+fine-tuning). It saw labels, so it is not part of the three-way comparison. Its numbers are in
+[`summary.md`](results/output/summary.md).
 
 ## 4. Interpretation
 
-| Hypothesis | Prediction | Observed | Supported? |
-|:---|:---|:---|:---|
-| H1 more training helps | better, improving trend | not better anywhere; flat trend | no |
-| H0 saturation | no difference, flat | fine-tuning and similarity ranking: no difference; flat trend | **mostly** |
-| H2 over-specialization | worse, worsening trend | frozen tests ~1% worse, but trend flat | slightly |
+### 2 vs. 1: is our training a valid baseline?
 
-**Conclusion.** Pre-training past ≈ 70k steps buys nothing measurable on these tasks. The best-supported reading is
-H0 with a slight H2 tilt.
+Yes. After fine-tuning the two models tie. On frozen embeddings ours is about 1% worse, with intervals that exclude
+0, and that gap does not move between 227k and 372k steps. Training 5.2× longer than the authors bought nothing
+measurable on these tasks.
 
-**What this means for Method B.**
-- **Training budget:** compare variants at the released model's budget (≈ 71.5k steps, about 10 h on 8 × A100), not
-  at 372k. Longer training adds cost without adding signal.
-- **Fair reference:** compare against our own base run at the same budget, so the comparison does not mix the method
-  with run differences.
-- **Noise level:** in fine-tuning, seed-to-seed sd is ≈ 0.0003–0.0005 (about 0.5–1% of the metric). The ~5% gain
+For the gated comparison this means:
+
+- **Compare model 3 with model 2, not with model 1.** A gated model that scores 1% below the real one on the frozen
+  tests would be level with our baseline, not worse because of gating.
+- **Noise level.** In fine-tuning, seed-to-seed sd is ≈ 0.0003–0.0005 (about 0.5–1% of the metric). The ~5% gain
   SwiGLU gave in its original paper would be detectable. A 1% gain needs 3 seeds and paired intervals, as used here.
 
-**Limitations.**
-- One pre-training run per length.
+### 3 vs. 2: does gating help?
+
+_Pending._ To be filled in from the Δ gating columns:
+
+| Test | Δ gating | Verdict |
+|:---|:---|:---|
+| 1a Linear probe | pending | pending |
+| 1b Fine-tuning | pending | pending |
+| 2 Similarity (same molecule) | pending | pending |
+| 2 Similarity (ranking different molecules) | pending | pending |
+
+### Limitations
+
+- One pre-training run per model.
+- Models 1 and 2 differ in training length and in how the checkpoint was chosen, not only in who trained them.
+- The training length of model 3 is not decided. If it differs from model 2's 372k steps, Δ gating mixes gating
+  with training length. The flat trend above bounds that only between 227k and 372k steps; our pipeline has no
+  evaluated checkpoint earlier than 227k.
 - 20 fine-tuning epochs, chosen to fit the cluster's time limit (a timing job measured 20 min per epoch), not the paper's schedule.
 - Test 2 intervals were computed on the cluster from the 1024-d embeddings (≈ 6 GB), which are not stored here.
-- Released fine-tune run seed 3407 timed out on a slow node and was rerun. Only the completed rerun is used.
+- Real-model fine-tune run seed 3407 timed out on a slow node and was rerun. Only the completed rerun is used.
 
-## 5. Method B (gated) results: pending
+## 5. Adding the gated results
 
-The gated variants have not been trained yet (see [`gated_changes.md`](gated_changes.md)). This section will hold the
-same tables for four models pre-trained at the same 71.5k-step budget. How their files get added is described in
-[`results/data/gated/README.md`](results/data/gated/README.md).
+The evaluation pipeline already writes one row per model, so model 3 goes through the same jobs as models 1 and 2.
+The steps are in [`results/data/gated/README.md`](results/data/gated/README.md). After they are run:
 
-| Model | Change | Test 1a probe MAE (↓) | Test 1b fine-tune MAE (↓) | Test 2 top-1 same mol. (↑) | Test 2 Spearman strat. (↑) |
-|:---|:---|:---|:---|:---|:---|
-| base_71k | none (own baseline) | pending | pending | pending | pending |
-| gated_swiglu | SwiGLU feed-forward | pending | pending | pending | pending |
-| gated_attn | gated attention | pending | pending | pending | pending |
-| gated_both | SwiGLU + gated attention | pending | pending | pending | pending |
-
-Differences will be reported against `base_71k` (paired, same decision rule) and, for context, against released_ssl.
+1. `uv run results/analyze_results.py` picks up `gated_swiglu` automatically and reports it against `released_ssl`
+   (Δ vs. real).
+2. Δ gating (`gated_swiglu` − `mine_372k`) is not computed by the script yet. It needs the same paired bootstrap and
+   paired t-interval with `mine_372k` as the reference.
+3. Replace every *pending* in this document, including the pre-training table in section 1.
 
 ## 6. Data files
 
@@ -193,7 +231,7 @@ results/
     │   └── test2_similarity/
     │       ├── similarity_metrics.csv          metrics + bootstrap CIs (cluster output)
     │       └── similarity_bins.csv             mean cosine per Tanimoto bin
-    └── gated/README.md                         placeholder for the Method B results
+    └── gated/README.md                         placeholder for the gated model's results
 ```
 
 **What the script recomputes and what it reads:**

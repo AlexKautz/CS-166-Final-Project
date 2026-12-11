@@ -15,15 +15,15 @@ Extending DreaMS, a transformer for MS/MS spectra (Bushuiev et al., *Nature Biot
 | [`project_info`](https://github.com/AlexKautz/CS-166-Final-Project/tree/project_info) | Information about the CS 166 final project and its branches. |
 | [`base_main`](https://github.com/AlexKautz/CS-166-Final-Project/tree/base_main) | An unchanged copy of the upstream DreaMS source code, the baseline for all other branches. |
 | [`cluster_fixes`](https://github.com/AlexKautz/CS-166-Final-Project/tree/cluster_fixes) | DreaMS with the changes and Slurm scripts needed to train and evaluate it on the Tufts HPC cluster. |
-| [`gated`](https://github.com/AlexKautz/CS-166-Final-Project/tree/gated) | Method B work branch for the SwiGLU and gated-attention changes, currently identical to `cluster_fixes`. |
+| [`gated`](https://github.com/AlexKautz/CS-166-Final-Project/tree/gated) | Work branch for gating the feed-forward network (SwiGLU), currently identical to `cluster_fixes`. |
 
 ## Documents
 
 | File | What it is |
 |:---|:---|
-| [`results_analysis.md`](results_analysis.md) | Results of pre-training and evaluation (our 372k-step model vs. released DreaMS), with space for the Method B results. Data in [`results/data/`](results/data/); recompute with `uv run results/analyze_results.py`. |
+| [`results_analysis.md`](results_analysis.md) | Results of pre-training and evaluation for three models: released DreaMS, our trained DreaMS, and our trained DreaMS with the gated feed-forward network (pending). Data in [`results/data/`](results/data/); recompute with `uv run results/analyze_results.py`. |
 | [`cluster_fixes.md`](cluster_fixes.md) | Tour of the `cluster_fixes` branch: the code fixes and the Slurm jobs for pre-training and evaluation. |
-| [`gated_changes.md`](gated_changes.md) | Tour of the `gated` branch (Method B). No changes yet. |
+| [`gated_changes.md`](gated_changes.md) | Tour of the `gated` branch: the gated feed-forward network. No changes yet. |
 
 ## Reviewing code
 
@@ -32,7 +32,7 @@ Two comparisons matter:
 | Comparison | Shows |
 |:---|:---|
 | `base_main` → `cluster_fixes` | everything changed to run DreaMS on the Tufts cluster |
-| `cluster_fixes` → `gated` | the Method B (gating) changes |
+| `cluster_fixes` → `gated` | the gated feed-forward network |
 
 ### Setup (once)
 

@@ -19,8 +19,8 @@ What it does
 5. Writes results/output/summary.md and the recomputed tables as CSV.
 
 Decision rule: a difference (model - reference) counts only if its 95% interval excludes 0.
-Any model name found in the data files is included, so results for the gated variants (Method B) appear
-automatically once their files are added in the same format (see results/data/gated/README.md).
+Any model name found in the data files is included, so results for the gated model (gated_swiglu) appear
+automatically once its files are added in the same format (see results/data/gated/README.md).
 """
 import argparse
 from pathlib import Path
