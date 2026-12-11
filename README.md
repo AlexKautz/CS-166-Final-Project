@@ -69,26 +69,38 @@ lazygit branch    # opens with the Branches panel focused
 
 ### VS Code
 
-VS Code compares files, not branches, so `git difftool` opens each changed file in turn as a side-by-side diff. Close the diff tab to see the next file. Needs the `code` command in your `PATH` (in VS Code: Command Palette → *Shell Command: Install 'code' command in PATH*).
+VS Code's built-in **Source Control Graph** compares a branch with another branch and shows every changed file in one multi-file diff. No extension is needed.
+
+First check out the newer branch of the pair, so its latest commit is at the top of the graph, and open the repo:
 
 ```bash
 # base_main -> cluster_fixes
-git difftool -y -x "code --wait --diff" base_main...cluster_fixes
+git switch cluster_fixes
+code .
 
 # cluster_fixes -> gated
-git difftool -y -x "code --wait --diff" cluster_fixes...gated
+git switch gated
+code .
 ```
 
-Add `-- <path>` to review one folder at a time, e.g. `git difftool -y -x "code --wait --diff" base_main...cluster_fixes -- cluster/`.
+Then, in VS Code:
+
+1. Open the Source Control view (`Ctrl+Shift+G`, or `⌃⇧G` on macOS) and find the **Source Control Graph**.
+2. Right-click the top commit (the tip of the branch you checked out).
+3. Choose **Compare with...** and pick the older branch of the pair (`base_main`, or `cluster_fixes`).
+
+The older branch is shown on the left and the newer one on the right. If `code` is not found, run *Shell Command: Install 'code' command in PATH* from the Command Palette.
 
 ### VSCodium
 
-The open-source build of VS Code works the same way with its `codium` command:
+VSCodium is the open-source build of VS Code and has the same built-in Source Control Graph. Open the repo with its `codium` command, then follow the same three steps as for VS Code:
 
 ```bash
 # base_main -> cluster_fixes
-git difftool -y -x "codium --wait --diff" base_main...cluster_fixes
+git switch cluster_fixes
+codium .
 
 # cluster_fixes -> gated
-git difftool -y -x "codium --wait --diff" cluster_fixes...gated
+git switch gated
+codium .
 ```
