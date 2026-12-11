@@ -16,7 +16,7 @@ All paths are set in one place, [`env.sh`](env.sh), and every one can be overrid
 ## Files
 - `pretrain.sbatch`: full GeMS-A10 pre-training (8 x A100, paper hyper-parameters, 48 h).
 - `eval/`: evaluation of pre-trained checkpoints against the released DreaMS model.
-  - `eval/TESTING_PLAN.md`: what is tested and why (Tests 1a, 1b and 2).
+  - What is tested and why (Tests 1a, 1b and 2), and the results: [`results_analysis.md`](https://github.com/AlexKautz/CS-166-Final-Project/blob/project_info/results_analysis.md) on the `project_info` branch.
   - `eval/scripts/`: Python scripts (embeddings, linear probe, similarity, fine-tuning, scoring).
   - `eval/slurm/`: jobs `1_embed` to `5_finetune_metrics`; `models.sh` lists the checkpoints to compare.
 - `logs/`: Slurm `.out`/`.err` files (not tracked by git).
