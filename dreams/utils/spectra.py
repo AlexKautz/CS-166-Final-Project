@@ -658,8 +658,8 @@ def to_classes(
     classes = classes.clamp(max=num_classes - 1)  # clamp not to have a separate class for max_mz
     for i, m in enumerate(special_masks):
         classes[m] = num_classes + i
-    # if return_num_classes:
-    #     return classes, num_classes + len(special_vals)
+    if return_num_classes:
+        return classes, num_classes + len(special_vals)
     return classes
 
 
@@ -667,12 +667,16 @@ def to_hot(vals: torch.Tensor, max_val: float, bin_size: float, dtype=torch.doub
     """ Assumes that last dimension of mzs is singleton. """
     classes, num_classes = to_classes(vals, max_val, bin_size, return_num_classes=True)
     hots = F.one_hot(classes, num_classes=num_classes)
+    if hots.device.type == 'mps' and dtype == torch.double:  # MPS has no float64
+        dtype = torch.float32
     return hots.squeeze(dim=-2).to(dtype)
 
 
 def from_hot(hots: torch.Tensor, bin_size: float, dtype=torch.double) -> torch.Tensor:
     """ Makes the last dimension singleton. """
     vals = torch.argmax(hots, dim=-1) * bin_size
+    if vals.device.type == 'mps' and dtype == torch.double:  # MPS has no float64
+        dtype = torch.float32
     return vals.unsqueeze(-1).to(dtype)
 
 

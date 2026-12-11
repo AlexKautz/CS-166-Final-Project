@@ -127,6 +127,8 @@ def parse_args():
     # Infrastructure
     # parser.add_argument('--accelerator', type=str, default='gpu')
     parser.add_argument('--num_devices', type=int, default=1)
+    parser.add_argument('--device', type=str, default='auto', choices=['auto', 'cuda', 'mps', 'cpu'],
+                        help='auto = cuda > mps (if precision != 64) > cpu')
 
     args = parser.parse_args([] if '__file__' not in globals() else None)
     return val_prep_args(args)

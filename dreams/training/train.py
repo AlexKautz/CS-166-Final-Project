@@ -36,7 +36,16 @@ def main(args):
     args.gains_dir.mkdir(exist_ok=True)
     logger = setup_logger(run_dir.with_suffix('.log'))
     logger.info(args)
-    device = 'cuda' if torch.cuda.is_available() else 'cpu'
+    device = args.device
+    if device == 'auto':
+        if torch.cuda.is_available():
+            device = 'cuda'
+        # MPS (Apple GPU) has no float64 support
+        elif torch.backends.mps.is_available() and args.train_precision != 64:
+            device = 'mps'
+        else:
+            device = 'cpu'
+    logger.info(f'Using device: {device}')
 
     # Define the way to preprocess spectra (same for train or validation on independent datasets)
     spec_preproc = du.SpectrumPreprocessor(
@@ -278,7 +287,7 @@ def main(args):
         # Define trainer
         strategy = pl.strategies.DDPStrategy(
             find_unused_parameters=False if args.train_regime == 'pre-training' else True
-        ) if not cv else None
+        ) if not cv and device != 'mps' else 'auto'  # DDP is not supported on MPS
         trainer = pl.Trainer(
             strategy=strategy, max_epochs=args.max_epochs, logger=wandb_logger if not args.no_wandb else None,
             accelerator=device, devices=args.num_devices, log_every_n_steps=args.log_every_n_steps,
