@@ -14,7 +14,7 @@ were explored earlier and are not part of this project.
 | Code change and flag | done |
 | Local checks on a Mac (below) | done |
 | Smoke test on the cluster (`cluster/smoke_gated.sbatch`, below) | done, passed |
-| Pre-training of the gated model | not started |
+| Pre-training of the gated model | submitted on 2026-12-11 (job 8221057), waiting in the queue |
 | Evaluation against our trained DreaMS and the released DreaMS | not started |
 
 To see the full diff yourself:
@@ -91,7 +91,10 @@ untouched. They say nothing about whether gating helps: the smoke run is 16 trai
 
 ## Next
 
-1. Pre-train the gated model.
+1. Pre-training of the gated model: job 8221057, submitted with
+   `sbatch --export=ALL,FFN_TYPE=swiglu cluster/pretrain.sbatch`. It uses the settings of our trained DreaMS
+   (8 × A100, the paper's hyper-parameters) and, like that run, trains until the 48-hour limit, so the two models
+   differ only in the feed-forward block. The result will be `last.ckpt` of that run.
 2. Add it to `cluster/eval/slurm/models.sh` and run the evaluation. The results fill the *pending* cells of
    [`results_analysis.md`](results_analysis.md).
 
@@ -99,4 +102,4 @@ untouched. They say nothing about whether gating helps: the smoke run is 16 trai
 
 - **2026-12-11.** Added the SwiGLU feed-forward block and `--ffn_type` (`layers.py`, `train_argparse.py`), the
   `FFN_TYPE` switch in `cluster/pretrain.sbatch`, and `cluster/smoke_gated.sbatch`. The smoke test passed on the
-  cluster the same day (job 8220735).
+  cluster the same day (job 8220735), and the pre-training of the gated model was submitted (job 8221057).

@@ -28,7 +28,8 @@ Each comparison answers a different question:
 
 - **2 vs. 1:** our model matches the real one after fine-tuning and is about 1% worse on frozen embeddings. The gap
   is small but outside the noise. Our pipeline reproduces DreaMS closely enough to serve as the baseline.
-- **3 vs. 2:** not known yet. The gated feed-forward network is implemented, but the gated model has not been trained.
+- **3 vs. 2:** not known yet. The gated feed-forward network is implemented and its pre-training is submitted
+  (job 8221057, same settings and 48-hour limit as model 2), but it has not run yet.
 
 All numbers below come from the files in [`results/data/`](results/data/) and can be recomputed with:
 
@@ -185,9 +186,8 @@ _Pending._ To be filled in from the Δ gating columns:
 
 - One pre-training run per model.
 - Models 1 and 2 differ in training length and in how the checkpoint was chosen, not only in who trained them.
-- The training length of model 3 is not decided. If it differs from model 2's 372k steps, Δ gating mixes gating
-  with training length. The flat trend above bounds that only between 227k and 372k steps; our pipeline has no
-  evaluated checkpoint earlier than 227k.
+- Model 3 trains like model 2, until the 48-hour limit, so its step count will be close to model 2's 372k but
+  not equal. The flat trend above suggests a small mismatch at that length does not matter.
 - 20 fine-tuning epochs, chosen to fit the cluster's time limit (a timing job measured 20 min per epoch), not the paper's schedule.
 - Test 2 intervals were computed on the cluster from the 1024-d embeddings (≈ 6 GB), which are not stored here.
 - Real-model fine-tune run seed 3407 timed out on a slow node and was rerun. Only the completed rerun is used.
