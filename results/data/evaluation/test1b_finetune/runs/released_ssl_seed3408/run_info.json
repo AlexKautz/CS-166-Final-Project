@@ -1,0 +1,7 @@
+{
+ "epochs": 20,
+ "seed": 3408,
+ "backbone": "ssl_model.ckpt",
+ "minutes": 453.2,
+ "device": "cuda"
+}

@@ -1,0 +1,7 @@
+{
+ "epochs": 20,
+ "seed": 3407,
+ "backbone": "last.ckpt",
+ "minutes": 405.7,
+ "device": "cuda"
+}

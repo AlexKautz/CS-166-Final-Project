@@ -17,6 +17,14 @@ Extending DreaMS, a transformer for MS/MS spectra (Bushuiev et al., *Nature Biot
 | [`cluster_fixes`](https://github.com/AlexKautz/CS-166-Final-Project/tree/cluster_fixes) | DreaMS with the changes and Slurm scripts needed to train and evaluate it on the Tufts HPC cluster. |
 | [`gated`](https://github.com/AlexKautz/CS-166-Final-Project/tree/gated) | Method B work branch for the SwiGLU and gated-attention changes, currently identical to `cluster_fixes`. |
 
+## Documents
+
+| File | What it is |
+|:---|:---|
+| [`results_analysis.md`](results_analysis.md) | Results of pre-training and evaluation (our 372k-step model vs. released DreaMS), with space for the Method B results. Data in [`results/data/`](results/data/); recompute with `uv run results/analyze_results.py`. |
+| [`cluster_fixes.md`](cluster_fixes.md) | Tour of the `cluster_fixes` branch: the code fixes and the Slurm jobs for pre-training and evaluation. |
+| [`gated_changes.md`](gated_changes.md) | Tour of the `gated` branch (Method B). No changes yet. |
+
 ## Reviewing code
 
 Two comparisons matter:
