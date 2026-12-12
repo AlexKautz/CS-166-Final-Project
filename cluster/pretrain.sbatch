@@ -5,6 +5,7 @@
 #SBATCH -p gpu
 #SBATCH -N 1
 #SBATCH --gres=gpu:a100:8
+#SBATCH --constraint=a100-80G   # 80 GB nodes (pax007/049/050/105/106), as model 2 used. Both 8-GPU runs on the 40 GB nodes died of GPU faults (pax051, pax052)
 #SBATCH --ntasks-per-node=8
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=740g
@@ -23,8 +24,21 @@ nvidia-smi
 df -H "$DREAMS_ROOT" | tail -1
 # Preflight: stops in about a minute if the install or the GPUs are wrong
 uv run python -c "import torch, dreams; n = torch.cuda.device_count(); print('torch', torch.__version__, 'GPUs', n); assert n == 8"
+# GPU health check: each of the 8 tasks claims its own GPU, as training will, and runs a matmul on it.
+# A broken GPU fails here in seconds instead of after the 15-min data load (or never, as in job 8232045).
+srun --export=ALL --kill-on-bad-exit=1 timeout 300 uv run python -c "
+import os, torch
+r = int(os.environ['SLURM_LOCALID'])
+torch.cuda.set_device(r)
+x = torch.randn(4096, 4096, device='cuda')
+s = (x @ x).sum().item()
+torch.cuda.synchronize()
+print(f'GPU check: local rank {r}, {torch.cuda.get_device_name(r)}, ok', flush=True)
+"
 
-srun --export=ALL uv run python dreams/training/train.py \
+# --kill-on-bad-exit: if one task dies, Slurm ends the others at once, instead of
+# them waiting 30 min for an NCCL timeout (job 8221057) or until the time limit (job 8232045)
+srun --export=ALL --kill-on-bad-exit=1 uv run python dreams/training/train.py \
   --project_name "$RUNS_DIR/SSL" --job_key "full_$SLURM_JOB_ID" --run_name "full_$SLURM_JOB_ID" --no_wandb \
   --train_regime pre-training \
   --dataset_pth "$DATA_DIR/GeMS_A/GeMS_A10.hdf5" \
