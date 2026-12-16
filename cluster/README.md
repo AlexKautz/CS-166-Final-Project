@@ -14,7 +14,9 @@ All paths are set in one place, [`env.sh`](env.sh), and every one can be overrid
 | `EVAL_OUT` | `$RUNS_DIR/eval` | embeddings, results, fine-tune runs |
 
 ## Files
-- `pretrain.sbatch`: full GeMS-A10 pre-training (8 x A100, paper hyper-parameters, 48 h).
+- `pretrain.sbatch`: full GeMS-A10 pre-training (8 x A100, paper hyper-parameters, 48 h). It asks for the
+  `a100-80G` node type, checks each of the 8 GPUs before loading data, and ends the whole job as soon as one task
+  dies (`srun --kill-on-bad-exit=1`). Two runs on the `a100-40G` nodes lost a GPU and then hung (jobs 8221057, 8232045).
 - `eval/`: evaluation of pre-trained checkpoints against the released DreaMS model.
   - What is tested and why (Tests 1a, 1b and 2), and the results: [`results_analysis.md`](https://github.com/AlexKautz/CS-166-Final-Project/blob/project_info/results_analysis.md) on the `project_info` branch.
   - `eval/scripts/`: Python scripts (embeddings, linear probe, similarity, fine-tuning, scoring).
