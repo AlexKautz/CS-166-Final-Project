@@ -14,13 +14,14 @@ were explored earlier and are not part of this project.
 | Code change and flag | done |
 | Local checks on a Mac (below) | done |
 | Smoke test on the cluster (`cluster/smoke_gated.sbatch`, below) | done, passed |
-| Pre-training of the gated model | submitted on 2026-12-11 (job 8221057), waiting in the queue |
-| Evaluation against our trained DreaMS and the released DreaMS | not started |
+| Pre-training of the gated model | done: job 8244796, 48 h, 295,560 steps (two earlier attempts lost a GPU, below) |
+| Validation loss of every checkpoint on the same held-out spectra | running (job 8367982, submitted 2026-12-16) |
+| Evaluation of the report's three models (released, ungated 227k, gated 227k) | submitted 2026-12-16; starts when validation succeeds |
 
 To see the full diff yourself:
 
 ```bash
-git diff cluster_fixes...gated --stat     # 7 files, +118 −12
+git diff cluster_fixes...gated --stat     # 9 files, including the evaluation additions below
 git diff cluster_fixes...gated -- dreams/ # the model change alone: 2 files
 ```
 
@@ -59,7 +60,9 @@ d = 1024) to keep the parameter count the same.
 | [`dreams/training/train_argparse.py`](https://github.com/AlexKautz/CS-166-Final-Project/blob/gated/dreams/training/train_argparse.py) | New flag `--ffn_type relu\|swiglu`, default `relu`. Refuses `swiglu` with `--vanilla_transformer`, which uses PyTorch's own layers. |
 | [`cluster/pretrain.sbatch`](https://github.com/AlexKautz/CS-166-Final-Project/blob/gated/cluster/pretrain.sbatch) | Passes `--ffn_type "${FFN_TYPE:-relu}"`. Train the gated model with `sbatch --export=ALL,FFN_TYPE=swiglu cluster/pretrain.sbatch`. |
 | [`cluster/smoke_gated.sbatch`](https://github.com/AlexKautz/CS-166-Final-Project/blob/gated/cluster/smoke_gated.sbatch) | New. A 5-minute job on one GPU: trains the gated model on 8 batches for 2 epochs, checks that the checkpoint records the gate, and embeds spectra from it with the evaluation code. |
-| `cluster/README.md`, `cluster/eval/slurm/models.sh`, `README.md` | Documentation, and a commented-out line showing where the gated model goes in the evaluation. |
+| [`cluster/eval/scripts/validate.py`](https://github.com/AlexKautz/CS-166-Final-Project/blob/gated/cluster/eval/scripts/validate.py), [`cluster/eval/slurm/0_validate.sbatch`](https://github.com/AlexKautz/CS-166-Final-Project/blob/gated/cluster/eval/slurm/0_validate.sbatch) | New. Pre-training validation loss of several checkpoints on the same held-out spectra, below. |
+| [`cluster/eval/slurm/models.sh`](https://github.com/AlexKautz/CS-166-Final-Project/blob/gated/cluster/eval/slurm/models.sh) | New model set `MODEL_SET=report227k`: the three models of the final report, below. |
+| `cluster/README.md`, `README.md` | Documentation. |
 
 **The default is unchanged.** Without the flag the code is the original DreaMS. The flag is saved in the checkpoint,
 so the evaluation code needs no change: it rebuilds whichever block the checkpoint was trained with.
@@ -89,17 +92,55 @@ so the evaluation code needs no change: it rebuilds whichever block the checkpoi
 The local checks and the smoke test show that the code runs, on the Mac and on the cluster, and that the default is
 untouched. They say nothing about whether gating helps: the smoke run is 16 training steps.
 
-## Next
+## Pre-training of the gated model
 
-1. Pre-training of the gated model: job 8221057, submitted with
-   `sbatch --export=ALL,FFN_TYPE=swiglu cluster/pretrain.sbatch`. It uses the settings of our trained DreaMS
-   (8 × A100, the paper's hyper-parameters) and, like that run, trains until the 48-hour limit, so the two models
-   differ only in the feed-forward block. The result will be `last.ckpt` of that run.
-2. Add it to `cluster/eval/slurm/models.sh` and run the evaluation. The results fill the *pending* cells of
-   [`results_analysis.md`](results_analysis.md).
+Same settings as our ungated run (job 7645801): 8 × A100, the paper's hyper-parameters, seed 3402, until the
+48-hour limit. Only `FFN_TYPE=swiglu` differs.
+
+| Job | Node (type) | Result |
+|:---|:---|:---|
+| 8221057 | pax051 (`a100-40G`) | failed after 53 min: one GPU raised `CUDA error: unrecognized error code` at the first training step, and the other seven waited 30 min for it |
+| 8232045 | pax052 (`a100-40G`) | cancelled after 7 h 23 min: one GPU was unavailable at start-up, and the other seven waited with no timeout |
+| **8244796** | pax105 (`a100-80G`) | **done**: 48 h (TIMEOUT, as planned), **295,560 steps**, no errors |
+
+Both failures were GPU faults, not the code: the second one happened before any model code ran, and the ungated
+run had trained for 48 h on an `a100-80G` node. Since then `cluster/pretrain.sbatch` (on `cluster_fixes`) asks for
+that node type, checks every GPU before loading data, and ends the job as soon as one task dies.
+
+The gated model is about 20% slower per step than the ungated one (295,560 against 372,000 steps in 48 h). The
+report therefore compares the two at the **same number of steps, 227,000**, where both runs saved a checkpoint.
+Equal steps also means an identical learning-rate schedule (both are at 1.48e-5 at step 227,000).
+
+## Evaluation (submitted 2026-12-16)
+
+**The report's three models** (`MODEL_SET=report227k` in `cluster/eval/slurm/models.sh`):
+
+| Name in the result files | Model | Pre-training steps |
+|:---|:---|:---|
+| `released_ssl` | the authors' released DreaMS | 71,500 |
+| `clean_227k` | our ungated DreaMS (job 7645801) | 227,000 |
+| `gated_227k` | our gated DreaMS (job 8244796) | 227,000 |
+
+**Two steps, the second starting only if the first succeeds** (Slurm `afterok`):
+
+1. **Validation** (job 8367982): the pre-training loss (masked peaks and retention order) of six checkpoints, the
+   three above plus our ungated 304k and 372k and the gated final 295,560, on the same ~233,000 held-out GeMS-A10
+   spectra. These are the validation split of both our pre-training runs (seed 3402, 1%), and the random masks are
+   re-seeded for each checkpoint, so every model is scored on identical inputs. The released model's own training
+   split is unknown, so some of these spectra may have been in its training data.
+2. **Evaluation of the three models:** embeddings (job 8367983), Tests 1a and 2 (8367984), Test 1b fine-tuning with
+   3 models × 3 seeds × 20 epochs (array 8367985, 9 runs), and its scoring (8367986). The released model is
+   evaluated again with the same code, so all three numbers come from one run.
+
+The results fill the *pending* cells of [`results_analysis.md`](results_analysis.md).
 
 ## Change log
 
 - **2026-12-11.** Added the SwiGLU feed-forward block and `--ffn_type` (`layers.py`, `train_argparse.py`), the
   `FFN_TYPE` switch in `cluster/pretrain.sbatch`, and `cluster/smoke_gated.sbatch`. The smoke test passed on the
   cluster the same day (job 8220735), and the pre-training of the gated model was submitted (job 8221057).
+- **2026-12-12.** Jobs 8221057 and 8232045 lost a GPU on `a100-40G` nodes. `cluster/pretrain.sbatch` now asks for
+  `a100-80G` nodes, checks every GPU first and uses `srun --kill-on-bad-exit=1`. Resubmitted as job 8244796.
+- **2026-12-15.** Job 8244796 finished: 48 h, 295,560 steps.
+- **2026-12-16.** The report compares the models at 227,000 steps. Added `validate.py` / `0_validate.sbatch` and the
+  `report227k` model set, and submitted validation (job 8367982) and the evaluation (jobs 8367983 to 8367986).

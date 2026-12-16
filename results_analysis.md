@@ -8,18 +8,26 @@ To judge that change, three models are compared on the same downstream tests:
 |:---|:---|:---|:---|:---|
 | 1 | Real DreaMS | `released_ssl` | the authors' released weights (`ssl_model.ckpt`) | done |
 | 2 | Our trained DreaMS | `mine_372k` | the unchanged architecture, pre-trained by us | done |
-| 3 | Our trained DreaMS, gated | `gated_swiglu` | the same, with the gated feed-forward network | **pending** |
+| 2b | Our trained DreaMS at 227k | `clean_227k` | model 2's run, checkpoint at step 227,000 | **running** |
+| 3 | Our trained DreaMS, gated | `gated_227k` | the same pipeline with the gated feed-forward network, checkpoint at step 227,000 (job 8244796) | **running** |
+
+**Update 2026-12-16.** The gated run finished 48 hours at 295,560 steps, against 372,000 for model 2: the gated block
+is about 20% slower per step. To compare architectures and not training lengths, the final report compares models
+2b and 3 at the **same 227,000 steps**, where both runs saved a checkpoint and the learning rate is identical. The
+evaluation of models 1, 2b and 3 was submitted on 2026-12-16 (see [`gated_changes.md`](gated_changes.md#evaluation-submitted-2026-12-16)).
+The model 2 results below (372k steps) remain the check of our pipeline against the real model.
 
 Each comparison answers a different question:
 
 - **2 vs. 1** checks that our training pipeline reproduces the real model. Whatever gap it shows is the cost of
   "trained by us", and it must not be credited to or blamed on gating.
-- **3 vs. 2** is the effect of gating. Both models come from our pipeline, so this is the comparison that counts.
+- **3 vs. 2b** is the effect of gating. Both models come from our pipeline and have the same number of steps, so
+  this is the comparison that counts.
 - **3 vs. 1** is context: how the gated model stands against the published one.
 
 **Answer so far.**
 
-| Test | Metric (direction) | 1 Real DreaMS | 2 Ours | 3 Ours, gated | 2 vs. 1 | 3 vs. 2 |
+| Test | Metric (direction) | 1 Real DreaMS | 2 Ours | 3 Ours, gated | 2 vs. 1 | 3 vs. 2b |
 |:---|:---|:---|:---|:---|:---|:---|
 | 1a Linear probe | mean norm. MAE (↓) | 0.0652 | 0.0662 | pending | worse (+1.5%) | pending |
 | 1b Fine-tuning | mean norm. MAE (↓) | 0.0599 | 0.0593 | pending | no difference | pending |
@@ -28,8 +36,8 @@ Each comparison answers a different question:
 
 - **2 vs. 1:** our model matches the real one after fine-tuning and is about 1% worse on frozen embeddings. The gap
   is small but outside the noise. Our pipeline reproduces DreaMS closely enough to serve as the baseline.
-- **3 vs. 2:** not known yet. The gated feed-forward network is implemented and its pre-training is submitted
-  (job 8221057, same settings and 48-hour limit as model 2), but it has not run yet.
+- **3 vs. 2b:** not known yet. The gated model is pre-trained (job 8244796), and the evaluation of models 1, 2b and 3
+  is running (submitted 2026-12-16).
 
 All numbers below come from the files in [`results/data/`](results/data/) and can be recomputed with:
 
@@ -48,23 +56,25 @@ hyper-parameters: batch 8 × 256, learning rate 1e-4 with the Noam schedule, 30%
 Our run used 8 × A100 on the Tufts HPC cluster (job 7645801) and stopped at the 48-hour limit. Model 3 will use
 the same data, hyper-parameters and pipeline as model 2, and differ only in the feed-forward block.
 
-| | 1 Real DreaMS | 2 Ours | 3 Ours, gated |
-|:---|:---|:---|:---|
-| Checkpoint | `ssl_model.ckpt` | `last.ckpt` of job 7645801 | pending |
-| Feed-forward block | standard | standard | gated (SwiGLU) |
-| Parameters | 116.06 M | 116.06 M | 116.04 M |
-| Optimizer steps | 71,500 | 372,000 | pending |
-| Passes over GeMS-A10 | ≈ 6.4 | ≈ 33 | pending |
-| Learning rate at stop | 2.6e-5 | 1.2e-5 | pending |
-| Cumulative learning rate (Σ ηₜ) | 3.0 | 7.9 | pending |
-| Checkpoint chosen by | lowest validation loss (2.600) | last step (training loss 2.378 at step 371,000) | pending |
+| | 1 Real DreaMS | 2 Ours | 2b Ours, 227k | 3 Ours, gated |
+|:---|:---|:---|:---|:---|
+| Checkpoint | `ssl_model.ckpt` | `last.ckpt` of job 7645801 | `epoch=19-step=227000.ckpt` of job 7645801 | `epoch=19-step=227000.ckpt` of job 8244796 |
+| Feed-forward block | standard | standard | standard | gated (SwiGLU) |
+| Parameters | 116.06 M | 116.06 M | 116.06 M | 116.04 M |
+| Optimizer steps | 71,500 | 372,000 | 227,000 | 227,000 |
+| Passes over GeMS-A10 | ≈ 6.4 | ≈ 33 | ≈ 20 | ≈ 20 |
+| Learning rate at stop | 2.6e-5 | 1.2e-5 | 1.5e-5 | 1.5e-5 |
+| Cumulative learning rate (Σ ηₜ) | 3.0 | 7.9 | pending | pending |
+| Checkpoint chosen by | lowest validation loss (2.600) | last step (training loss 2.378 at step 371,000) | equal steps (training loss 2.426) | equal steps (training loss 2.405) |
 
 - Our model trained 5.2× longer than the real one. Because the learning rate decays as 1/√step, the extra 300k
   steps were many small updates in the low-learning-rate tail, not a repeat of the early large ones.
 - The losses of models 1 and 2 cannot be compared. The real model logged validation loss. Ours logged only training
   loss, which is computed with dropout on, on data seen up to 33 times. Its steady fall (2.426 at 227k → 2.378 at
   371k) says nothing about downstream quality, which is why the comparison is made on downstream tasks.
-- Models 2 and 3 will both log training loss from the same pipeline, so their loss curves can be compared.
+- A fair pre-training score for all of them is being computed (job 8367982): the validation loss of each checkpoint
+  on the same ~233,000 held-out GeMS-A10 spectra (the validation split of both our runs), with identical masks.
+  The real model's training split is unknown, so some of these spectra may have been in its training data.
 
 Data: [`results/data/pretraining/`](results/data/pretraining/). These are the loss histories stored in the two
 checkpoint files.
@@ -93,7 +103,7 @@ accessibility, Bertz complexity).
 
 **Two differences are reported.**
 - **Δ vs. real** = model − `released_ssl`, for models 2 and 3.
-- **Δ gating** = `gated_swiglu` − `mine_372k`, the effect of the change.
+- **Δ gating** = `gated_227k` − `clean_227k`, the effect of the change at equal steps.
 
 ## 3. Results
 
@@ -197,10 +207,10 @@ _Pending._ To be filled in from the Δ gating columns:
 The evaluation pipeline already writes one row per model, so model 3 goes through the same jobs as models 1 and 2.
 The steps are in [`results/data/gated/README.md`](results/data/gated/README.md). After they are run:
 
-1. `uv run results/analyze_results.py` picks up `gated_swiglu` automatically and reports it against `released_ssl`
-   (Δ vs. real).
-2. Δ gating (`gated_swiglu` − `mine_372k`) is not computed by the script yet. It needs the same paired bootstrap and
-   paired t-interval with `mine_372k` as the reference.
+1. `uv run results/analyze_results.py` picks up `clean_227k` and `gated_227k` automatically and reports them against
+   `released_ssl` (Δ vs. real).
+2. Δ gating (`gated_227k` − `clean_227k`) is not computed by the script yet. It needs the same paired bootstrap and
+   paired t-interval with `clean_227k` as the reference.
 3. Replace every *pending* in this document, including the pre-training table in section 1.
 
 ## 6. Data files
