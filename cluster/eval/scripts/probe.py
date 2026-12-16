@@ -10,14 +10,18 @@ import numpy as np
 import pandas as pd
 from sklearn.model_selection import GroupKFold
 
-from common import load_tables, normalized_targets, prop_metrics, PROPS
+from common import load_tables, normalized_targets, prop_metrics, PROPS, REFERENCE
 
 ap = argparse.ArgumentParser()
 ap.add_argument('--results', required=True, help='folder with spectra.csv / mols.csv')
 ap.add_argument('--emb', nargs='+', required=True, help='name=path.npz for each model')
 ap.add_argument('--n_boot', type=int, default=1000)
+ap.add_argument('--reference', default=REFERENCE, help='differences are reported as (model - reference)')
+ap.add_argument('--out', default=None, help='output folder (default: --results)')
 args = ap.parse_args()
 res = Path(args.results)
+out = Path(args.out) if args.out else res
+out.mkdir(parents=True, exist_ok=True)
 
 spectra, mols, _ = load_tables(res)
 Y_mol = normalized_targets(mols)
@@ -63,7 +67,7 @@ for name, pth in models.items():
     P = np.stack([all_P[best[j]][:, j] for j in range(len(PROPS))], axis=1)
     preds[name] = P
     alpha_rows += [dict(model=name, property=p, alpha=ALPHAS[best[j]]) for j, p in enumerate(PROPS)]
-    np.savez(res / f'probe_preds_{name}.npz', rows=rows[va], pred=P)
+    np.savez(out / f'probe_preds_{name}.npz', rows=rows[va], pred=P)
 
     if val_rows_ref is None:
         val_rows_ref, y_val, g_val = rows[va], Y[va], mol[va]
@@ -71,7 +75,7 @@ for name, pth in models.items():
         assert np.array_equal(val_rows_ref, rows[va]), f'{name} was embedded on different val spectra'
     print(f'{name}: train {tr.sum()}, val {va.sum()}, val mean norm MAE {np.abs(P - Y[va]).mean():.4f}', flush=True)
 
-metrics = prop_metrics(preds, y_val, g_val, n_boot=args.n_boot)
-metrics.to_csv(res / 'probe_metrics.csv', index=False)
-pd.DataFrame(alpha_rows).to_csv(res / 'probe_alphas.csv', index=False)
+metrics = prop_metrics(preds, y_val, g_val, n_boot=args.n_boot, reference=args.reference)
+metrics.to_csv(out / 'probe_metrics.csv', index=False)
+pd.DataFrame(alpha_rows).to_csv(out / 'probe_alphas.csv', index=False)
 print(metrics[metrics.metric == 'mean_norm_MAE'].to_string(index=False))

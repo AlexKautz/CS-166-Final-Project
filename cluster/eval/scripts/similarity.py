@@ -26,8 +26,13 @@ ap.add_argument('--n_pairs', type=int, default=1_000_000)
 ap.add_argument('--per_bin', type=int, default=20_000)
 ap.add_argument('--n_boot', type=int, default=200)
 ap.add_argument('--seed', type=int, default=0)
+ap.add_argument('--reference', default=REFERENCE, help='differences are reported as (model - reference)')
+ap.add_argument('--out', default=None, help='output folder (default: --results)')
 args = ap.parse_args()
 res = Path(args.results)
+out = Path(args.out) if args.out else res
+out.mkdir(parents=True, exist_ok=True)
+REFERENCE = args.reference
 rng = np.random.default_rng(args.seed)
 
 spectra, mols, fps = load_tables(res)
@@ -195,6 +200,6 @@ for name in E:
                 db = np.array([o[name][metric] - o[REFERENCE][metric] for o in boot])
             row.update(diff=d0, diff_lo=np.percentile(db, 2.5), diff_hi=np.percentile(db, 97.5))
         rows_out.append(row)
-pd.DataFrame(rows_out).to_csv(res / 'similarity_metrics.csv', index=False)
-pd.DataFrame(bins).to_csv(res / 'similarity_bins.csv', index=False)
+pd.DataFrame(rows_out).to_csv(out / 'similarity_metrics.csv', index=False)
+pd.DataFrame(bins).to_csv(out / 'similarity_bins.csv', index=False)
 print(pd.DataFrame(rows_out).to_string(index=False))
