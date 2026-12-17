@@ -1,7 +1,9 @@
-# Gated model results: evaluation running
+# Gated model results (round of 2026-12-16)
 
-This folder is a placeholder. The gated model (DreaMS with a SwiGLU feed-forward network) is pre-trained (job
-8244796), and its evaluation was submitted on 2026-12-16; see [`gated_changes.md`](../../../gated_changes.md).
+The gated model (DreaMS with a SwiGLU feed-forward network) was pre-trained as job 8244796 and evaluated on
+2026-12-16/17. **Conclusion: gating lowers the pre-training loss but does not improve the model** — see
+[`results_analysis.md`](../../../results_analysis.md) for the numbers and
+[`gated_changes.md`](../../../gated_changes.md) for the change itself.
 
 ## The model
 

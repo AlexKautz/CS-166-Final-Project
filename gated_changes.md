@@ -15,8 +15,8 @@ were explored earlier and are not part of this project.
 | Local checks on a Mac (below) | done |
 | Smoke test on the cluster (`cluster/smoke_gated.sbatch`, below) | done, passed |
 | Pre-training of the gated model | done: job 8244796, 48 h, 295,560 steps (two earlier attempts lost a GPU, below) |
-| Validation loss of every checkpoint on the same held-out spectra | running (job 8367982, submitted 2026-12-16) |
-| Evaluation of the report's three models (released, ungated 227k, gated 227k) | submitted 2026-12-16; starts when validation succeeds |
+| Validation loss of every checkpoint on the same held-out spectra | done: job 8367982 |
+| Evaluation of the report's three models (released, ungated 227k, gated 227k) | done 2026-12-17: **gating does not help**, below |
 
 To see the full diff yourself:
 
@@ -132,7 +132,21 @@ Equal steps also means an identical learning-rate schedule (both are at 1.48e-5 
    3 models × 3 seeds × 20 epochs (array 8367985, 9 runs), and its scoring (8367986). The released model is
    evaluated again with the same code, so all three numbers come from one run.
 
-The results fill the *pending* cells of [`results_analysis.md`](results_analysis.md).
+## Result
+
+**Gating lowers the pre-training loss but does not improve the model.** Full numbers in
+[`results_analysis.md`](results_analysis.md); in short, at the same 227,000 steps:
+
+| | Ungated | Gated | Effect of gating |
+|:---|:---|:---|:---|
+| Held-out pre-training loss (↓) | 2.426 | **2.417** | gated better by 0.4% |
+| Test 1b fine-tuning, mean norm. MAE (↓) | 0.0600 | 0.0620 | **gated worse by 3.3%** |
+| Test 1a linear probe, mean norm. MAE (↓) | 0.0663 | 0.0669 | no difference |
+| Test 2 Spearman, random pairs (↑) | 0.183 | 0.173 | **gated worse by 5.3%** |
+
+The ungated model matches the released DreaMS after fine-tuning (+0.0001, interval includes 0); the gated model is
+3.4% worse than it (+0.0020, interval excludes 0). The gated block is also about 20% slower per step. So the gated
+model wins the objective it was trained on and loses every downstream test.
 
 ## Change log
 
@@ -144,3 +158,6 @@ The results fill the *pending* cells of [`results_analysis.md`](results_analysis
 - **2026-12-15.** Job 8244796 finished: 48 h, 295,560 steps.
 - **2026-12-16.** The report compares the models at 227,000 steps. Added `validate.py` / `0_validate.sbatch` and the
   `report227k` model set, and submitted validation (job 8367982) and the evaluation (jobs 8367983 to 8367986).
+  Added `--reference` / `--out` to `probe.py` and `similarity.py` plus `2b_paired.sbatch`, so the frozen-embedding
+  tests can be paired against the ungated model instead of the released one (job 8372298).
+- **2026-12-17.** All evaluation jobs finished with exit code 0. Results above and in `results_analysis.md`.
