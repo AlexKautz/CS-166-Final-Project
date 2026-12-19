@@ -59,8 +59,9 @@ The script writes [`results/output/summary.md`](results/output/summary.md) with 
 
 Models 1 and 2 have the same architecture (7 layers, 8 heads, d = 1024, 116 M parameters) and the same
 hyper-parameters: batch 8 × 256, learning rate 1e-4 with the Noam schedule, 30% masking, 60 peaks, seed 3402.
-Our run used 8 × A100 on the Tufts HPC cluster (job 7645801) and stopped at the 48-hour limit. Model 3 will use
-the same data, hyper-parameters and pipeline as model 2, and differ only in the feed-forward block.
+Our run used 8 × A100 on the Tufts HPC cluster (job 7645801) and stopped at the 48-hour limit. Model 3 used
+the same data, hyper-parameters and pipeline as model 2 (job 8244796, also 8 × A100 for 48 hours), and differs
+only in the feed-forward block.
 
 | | 1 Real DreaMS | 2 Ours | 2b Ours, 227k | 3 Ours, gated |
 |:---|:---|:---|:---|:---|
@@ -177,7 +178,8 @@ Caveat: 7 metrics, so some correction is due. Under Bonferroni (×7, normal appr
 intervals) top-1 Tanimoto (p ≈ 0.001 → 0.007) and Spearman-random (p ≈ 0.003 → 0.020) still hold; same-molecule AUC
 (p ≈ 0.009 → 0.060) does not. Read the set as a consistent direction rather than seven independent findings.
 
-Bin-by-bin cosine vs. Tanimoto: [`similarity_bins.csv`](results/data/evaluation/test2_similarity/similarity_bins.csv).
+Bin-by-bin cosine vs. Tanimoto, for these three models:
+[`similarity_bins.csv`](results/data/gated/test2_similarity/similarity_bins.csv).
 
 ### Does training length matter? Earlier checkpoints of our run
 
@@ -275,9 +277,13 @@ All six finished with exit code 0 and no errors. Locally,
 results/
 ├── analyze_results.py               statistics script (this document's numbers)
 ├── output/                          written by the script
-│   ├── summary.md                   all tables in full
+│   ├── summary.md                   all tables in full, both rounds
 │   ├── test1a_probe_metrics_recomputed.csv
-│   └── test1b_finetune_summary_recomputed.csv
+│   ├── test1b_finetune_summary_recomputed.csv
+│   ├── gated_test1a_probe_vs_released_recomputed.csv
+│   ├── gated_test1a_probe_vs_clean_recomputed.csv
+│   ├── gated_test1b_finetune_summary_recomputed.csv
+│   └── gated_test1b_effect_of_gating.csv        per-seed gated − ungated, with t-intervals
 └── data/
     ├── pretraining/
     │   ├── released_val_loss.csv                    validation loss stored in ssl_model.ckpt (every 500 steps)
@@ -299,18 +305,22 @@ results/
     │       └── similarity_bins.csv             mean cosine per Tanimoto bin
     └── gated/                                   the 2026-12-16 round (released_ssl, clean_227k, gated_227k)
         ├── README.md                            what is here and how it was produced
-        ├── validation/val_loss.csv              held-out pre-training loss of all 6 checkpoints
-        ├── results/                             probe_metrics, similarity_metrics, finetune_metrics_* (as above)
-        └── results_vs_clean_227k/               the same two tests paired against the ungated 227k model
+        ├── validation/                          val_loss.csv/.json: held-out loss of all 6 checkpoints
+        ├── test1a_probe/                        probe_metrics.csv, probe_alphas.csv, preds/ (as above)
+        ├── test1b_finetune/                     finetune_metrics_*.csv, runs/<model>_seed<seed>/ (as above)
+        ├── test2_similarity/                    similarity_metrics.csv, similarity_bins.csv (as above)
+        └── paired_vs_clean_227k/                Tests 1a and 2 paired against the ungated 227k model
 ```
 
 The `evaluation/` folder is the December round (released vs. our 372k model); `gated/` is the December 16 round
 that added the 227k pair. Both are kept, because the December round is the pipeline check cited in section 4.
 
-**What the script recomputes and what it reads:**
+**What the script recomputes and what it reads**, for both rounds:
 - **Test 1a:** recomputed from the raw predictions. It matches the cluster's `probe_metrics.csv` to within 1e-12.
-- **Test 1b:** the summary is rebuilt from the per-run results and matches `finetune_metrics_summary.csv`.
-- **Test 2:** read as computed on the cluster.
+- **Test 1b:** the summary is rebuilt from the per-run results and matches `finetune_metrics_summary.csv`. For the
+  gated round it also computes Δ gating from the three per-seed differences.
+- **Test 2:** read as computed on the cluster, for both references (`released_ssl` and `clean_227k`).
+- All five checks of recomputed against cluster-written numbers report OK.
 
 The code that produced these files (embedding, probe, fine-tuning, similarity) is in `cluster/eval/` on the
 [`cluster_fixes`](cluster_fixes.md) branch.

@@ -1,0 +1,7 @@
+{
+ "epochs": 20,
+ "seed": 3408,
+ "backbone": "DreaMS_SSL_GeMS-A10_job8244796_gated_swiglu_ep19_step227000.ckpt",
+ "minutes": 470.7,
+ "device": "cuda"
+}

@@ -113,3 +113,120 @@ All metrics: higher is better. CIs come from the cluster (bootstrap over molecul
 | mine_304k | 304,000 | 0.0664 | 0.8758 | 0.6675 | 0.9725 |
 | mine_356k | 356,000 | 0.0663 | 0.8748 | 0.6707 | 0.9722 |
 | mine_372k | 372,000 | 0.0662 | 0.8754 | 0.6688 | 0.9724 |
+
+# The 2026-12-16 round: the effect of gating at equal steps
+
+## Gated round: pre-training score (held-out loss)
+
+One pass of every checkpoint over the same 235,175 held-out GeMS-A10 spectra, identical masks, retention-order weight 0.2. Lower is better. This replaces the checkpoints' own training losses, which are not comparable (dropout on, data seen a different number of times).
+
+| model | step | FFN | val loss | masked-peak loss | masked-peak accuracy |
+|:---|:---|:---|:---|:---|:---|
+| released_ssl | 71,500 | relu | 2.5945 | 3.1567 | 0.2071 |
+| clean_227k | 227,000 | relu | 2.4264 | 2.9534 | 0.2274 |
+| clean_304k | 304,000 | relu | 2.3909 | 2.9111 | 0.2315 |
+| clean_372k_final | 372,000 | relu | 2.3677 | 2.8833 | 0.2334 |
+| gated_227k | 227,000 | swiglu | 2.4168 | 2.9425 | 0.2303 |
+| gated_295k_final | 295,560 | swiglu | 2.3821 | 2.9008 | 0.2350 |
+
+- At equal steps (227,000) the gated model is 0.0096 lower (0.4%) than the ungated one: gating wins its own training objective.
+- No confidence interval: this is a single deterministic pass, not a resampled statistic.
+
+## Gated round, Test 1a: linear probe on frozen embeddings
+
+45,185 validation spectra of 5,706 molecules; mean normalized MAE over 11 properties (lower is better). Molecule-level bootstrap; every difference is paired.
+
+| model | difference vs. | value | ci_lo | ci_hi | diff | diff_lo | diff_hi | verdict |
+|:---|:---|:---|:---|:---|:---|:---|:---|:---|
+| clean_227k | released_ssl | 0.0663 | 0.0650 | 0.0677 | 0.0011 | 0.0004 | 0.0017 | worse |
+| gated_227k | released_ssl | 0.0669 | 0.0654 | 0.0683 | 0.0016 | 0.0010 | 0.0023 | worse |
+| released_ssl | released_ssl | 0.0652 | 0.0638 | 0.0666 |  |  |  |  |
+| gated_227k | clean_227k | 0.0669 | 0.0654 | 0.0683 | 0.0005 | -0.0001 | 0.0012 | no difference |
+
+_Test 1a vs. released_ssl: recomputed vs. cluster file: OK (69/69 rows matched, max abs difference 4.55e-13)_
+_Test 1a vs. clean_227k: recomputed vs. cluster file: OK (46/46 rows matched, max abs difference 3.43e-13)_
+
+## Gated round, Test 1b: fine-tuning (20 epochs, 3 seeds per backbone)
+
+Mean normalized MAE on the validation fold (lower is better). diff = model - released_ssl, paired by seed; 95% t-interval over the 3 seeds.
+
+| model | n_seeds | mean | std | diff_mean | diff_lo | diff_hi | verdict |
+|:---|:---|:---|:---|:---|:---|:---|:---|
+| clean_227k | 3 | 0.0600 | 0.0006 | 0.0001 | -0.0016 | 0.0018 | no difference |
+| gated_227k | 3 | 0.0620 | 0.0007 | 0.0020 | 0.0011 | 0.0030 | worse |
+| released_ssl | 3 | 0.0599 | 0.0003 |  |  |  |  |
+
+### The effect of gating: gated_227k - clean_227k, paired by seed
+
+| diff_mean | diff_std | diff_lo | diff_hi | verdict |
+|:---|:---|:---|:---|:---|
+| 0.0020 | 0.0010 | -0.0004 | 0.0044 | no difference |
+
+Per seed:
+
+| seed | clean_227k | gated_227k | d |
+|:---|:---|:---|:---|
+| 3407 | 0.05943 | 0.06177 | 0.00233 |
+| 3408 | 0.06053 | 0.06139 | 0.00086 |
+| 3409 | 0.06003 | 0.06270 | 0.00267 |
+
+### Per property (MAE in real units), gating effect
+
+| property | diff_mean | diff_lo | diff_hi | verdict |
+|:---|:---|:---|:---|:---|
+| AtomicLogP | 0.0646 | 0.0088 | 0.1203 | worse |
+| BertzComplexity | 8.9742 | 4.6683 | 13.2801 | worse |
+| FractionCSP3 | 0.0022 | -0.0001 | 0.0046 | no difference |
+| NumAliphaticRings | 0.0279 | -0.0220 | 0.0779 | no difference |
+| NumAromaticRings | 0.0436 | -0.0236 | 0.1108 | no difference |
+| NumHAcceptors | 0.0388 | -0.0315 | 0.1092 | no difference |
+| NumHDonors | 0.0242 | 0.0037 | 0.0446 | worse |
+| NumRotatableBonds | 0.0447 | -0.0509 | 0.1404 | no difference |
+| PolarSurfaceArea | 0.5169 | -0.2480 | 1.2818 | no difference |
+| QED | 0.0023 | -0.0023 | 0.0070 | no difference |
+| SyntheticAccessibility | 0.0213 | -0.0560 | 0.0987 | no difference |
+
+_Test 1b recomputed vs. cluster file: OK (69/69 rows matched, max abs difference 8.88e-16)_
+
+## Gated round, Test 2: embedding similarity vs. molecular (Tanimoto) similarity
+
+All metrics: higher is better. Bootstrap CIs come from the cluster (they need the 1024-d embeddings, which are not stored here).
+
+| metric | clean_227k | gated_227k | released_ssl |
+|:---|:---|:---|:---|
+| top1_same_mol | 0.8767 | 0.8747 | 0.8834 |
+| same_mol_auc | 0.9730 | 0.9713 | 0.9739 |
+| top1_tanimoto | 0.9192 | 0.9168 | 0.9248 |
+| top1_tanimoto_other_mol | 0.3204 | 0.3166 | 0.3222 |
+| spearman_random | 0.1828 | 0.1731 | 0.1814 |
+| spearman_stratified | 0.6708 | 0.6763 | 0.6759 |
+
+### The effect of gating: gated_227k - clean_227k, paired bootstrap (job 8372298)
+
+| metric | diff | diff_lo | diff_hi | verdict |
+|:---|:---|:---|:---|:---|
+| top1_same_mol | -0.0020 | -0.0040 | 0.0001 | no difference |
+| same_mol_auc | -0.0017 | -0.0029 | -0.0004 | worse |
+| top1_tanimoto | -0.0024 | -0.0039 | -0.0010 | worse |
+| top1_tanimoto_other_mol | -0.0038 | -0.0073 | 0.0001 | no difference |
+| spearman_random | -0.0097 | -0.0163 | -0.0035 | worse |
+| spearman_stratified | 0.0055 | -0.0054 | 0.0155 | no difference |
+
+Gating is lower on 5 of these 6 similarity metrics and clears the noise on 3. Counting the linear probe of Test 1a as well, it is lower on 6 of 7. With that many metrics and no multiple-comparison correction, read this as one consistent direction rather than as independent findings.
+
+### Differences vs. released_ssl
+
+| model | metric | diff | diff_lo | diff_hi | verdict |
+|:---|:---|:---|:---|:---|:---|
+| clean_227k | top1_tanimoto | -0.0056 | -0.0069 | -0.0041 | worse |
+| clean_227k | top1_same_mol | -0.0067 | -0.0083 | -0.0050 | worse |
+| clean_227k | top1_tanimoto_other_mol | -0.0018 | -0.0051 | 0.0015 | no difference |
+| clean_227k | spearman_random | 0.0014 | -0.0051 | 0.0069 | no difference |
+| clean_227k | spearman_stratified | -0.0051 | -0.0142 | 0.0040 | no difference |
+| clean_227k | same_mol_auc | -0.0009 | -0.0020 | -0.0000 | worse |
+| gated_227k | top1_tanimoto | -0.0080 | -0.0097 | -0.0066 | worse |
+| gated_227k | top1_same_mol | -0.0087 | -0.0112 | -0.0070 | worse |
+| gated_227k | top1_tanimoto_other_mol | -0.0056 | -0.0094 | -0.0020 | worse |
+| gated_227k | spearman_random | -0.0083 | -0.0142 | -0.0023 | worse |
+| gated_227k | spearman_stratified | 0.0004 | -0.0126 | 0.0088 | no difference |
+| gated_227k | same_mol_auc | -0.0026 | -0.0040 | -0.0015 | worse |

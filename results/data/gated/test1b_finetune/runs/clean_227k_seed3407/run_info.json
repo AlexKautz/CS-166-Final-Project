@@ -1,0 +1,7 @@
+{
+ "epochs": 20,
+ "seed": 3407,
+ "backbone": "DreaMS_SSL_GeMS-A10_job7645801_ep19_step227000.ckpt",
+ "minutes": 407.9,
+ "device": "cuda"
+}

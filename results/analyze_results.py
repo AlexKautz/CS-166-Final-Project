@@ -16,7 +16,10 @@ What it does
    finetune_metrics_per_run.csv, adds a t-interval over seeds, and checks against finetune_metrics_summary.csv.
 4. Test 2 (similarity): reads the cluster's bootstrap CIs (they need the 1024-d embeddings, which are not
    stored here) and applies the decision rule.
-5. Writes results/output/summary.md and the recomputed tables as CSV.
+5. The 2026-12-16 round (results/data/gated/): the held-out pre-training loss of all six checkpoints, and
+   Tests 1a, 1b and 2 for released_ssl, clean_227k (ours, ungated) and gated_227k, differenced both against
+   the released model and - the effect of gating - against our own ungated model at the same 227,000 steps.
+6. Writes results/output/summary.md and the recomputed tables as CSV.
 
 Decision rule: a difference (model - reference) counts only if its 95% interval excludes 0.
 Any model name found in the data files is included, so results for the gated model (gated_227k) appear
@@ -226,6 +229,159 @@ def trend_section(probe, sim):
     return '\n'.join(['## Trend over our checkpoints', '', md_table(t)])
 
 
+# ----------------------------------------------------------------------------------------------------------
+# The 2026-12-16 round: released_ssl, clean_227k (ours, ungated) and gated_227k, at equal steps.
+# Same validation spectra and molecule table as the December round (tables/*.csv are byte-identical),
+# so the two rounds are directly comparable.
+# ----------------------------------------------------------------------------------------------------------
+GATED = DATA / 'gated'
+GATED_REF = 'clean_227k'   # the ungated model at the same step: gated - clean is the effect of gating
+
+
+def gated_pretraining_section():
+    """Held-out pre-training loss of all six checkpoints (job 8367982): the fair pre-training score."""
+    v = pd.read_csv(GATED / 'validation/val_loss.csv')
+    t = v[['model', 'global_step', 'ffn_type', 'val_loss_w0.2', 'masked_peak_loss', 'spec1_accuracy']].copy()
+    t.columns = ['model', 'step', 'FFN', 'val loss', 'masked-peak loss', 'masked-peak accuracy']
+    t['step'] = t['step'].map('{:,}'.format)
+
+    gate = v.set_index('model')['val_loss_w0.2']
+    d_227 = gate['gated_227k'] - gate[GATED_REF]
+    lines = ['## Gated round: pre-training score (held-out loss)', '',
+             'One pass of every checkpoint over the same 235,175 held-out GeMS-A10 spectra, identical masks, '
+             'retention-order weight 0.2. Lower is better. This replaces the checkpoints\' own training losses, '
+             'which are not comparable (dropout on, data seen a different number of times).', '',
+             md_table(t), '',
+             f'- At equal steps (227,000) the gated model is {-d_227:.4f} lower ({-100 * d_227 / gate[GATED_REF]:.1f}%) '
+             'than the ungated one: gating wins its own training objective.',
+             '- No confidence interval: this is a single deterministic pass, not a resampled statistic.']
+    return '\n'.join(lines)
+
+
+def _gated_probe(n_boot, reference):
+    """Recompute Test 1a for the gated round against `reference`."""
+    tables = DATA / 'evaluation/tables'
+    spectra = pd.read_csv(tables / 'spectra.csv').set_index('row')
+    mols = pd.read_csv(tables / 'mols.csv')
+    y_mol = (mols[PROPS].to_numpy(dtype=np.float64) - PROP_MIN) / PROP_SCALE
+
+    preds, rows_ref = {}, None
+    for f in sorted((GATED / 'test1a_probe/preds').glob('probe_preds_*.npz')):
+        z = np.load(f)
+        if rows_ref is None:
+            rows_ref = z['rows']
+        assert np.array_equal(rows_ref, z['rows']), f'{f.name}: different validation spectra'
+        preds[f.stem.removeprefix('probe_preds_')] = z['pred']
+    mol = spectra.loc[rows_ref, 'mol'].to_numpy()
+    return prop_metrics(preds, y_mol[mol], mol, n_boot=n_boot, seed=0, reference=reference), rows_ref, mol
+
+
+def gated_test1a_section(n_boot):
+    """Test 1a for the gated round, differenced against the released model and against our ungated model."""
+    vs_real, rows_ref, mol = _gated_probe(n_boot, 'released_ssl')
+    vs_clean, _, _ = _gated_probe(n_boot, GATED_REF)
+    vs_real.to_csv(OUT / 'gated_test1a_probe_vs_released_recomputed.csv', index=False)
+    vs_clean.to_csv(OUT / 'gated_test1a_probe_vs_clean_recomputed.csv', index=False)
+
+    if n_boot == 1000:
+        checks = [check_against(vs_real, pd.read_csv(GATED / 'test1a_probe/probe_metrics.csv'),
+                                ['model', 'property', 'metric'], ['value', 'ci_lo', 'ci_hi'],
+                                'Test 1a vs. released_ssl: recomputed vs. cluster file'),
+                  check_against(vs_clean, pd.read_csv(GATED / 'paired_vs_clean_227k/probe_metrics.csv'),
+                                ['model', 'property', 'metric'], ['value', 'ci_lo', 'ci_hi'],
+                                'Test 1a vs. clean_227k: recomputed vs. cluster file')]
+    else:
+        checks = [f'Test 1a: checks skipped (n_boot={n_boot}; the cluster used 1000)']
+
+    def main_rows(df, label):
+        t = df[df.metric == 'mean_norm_MAE'].copy()
+        t['verdict'] = [verdict(r.diff, r.diff_lo, r.diff_hi, r.metric) for r in t.itertuples()]
+        t.insert(1, 'difference vs.', label)
+        return t[['model', 'difference vs.', 'value', 'ci_lo', 'ci_hi', 'diff', 'diff_lo', 'diff_hi', 'verdict']]
+
+    t = pd.concat([main_rows(vs_real, 'released_ssl'),
+                   main_rows(vs_clean[vs_clean.model == 'gated_227k'], GATED_REF)], ignore_index=True)
+    lines = ['## Gated round, Test 1a: linear probe on frozen embeddings', '',
+             f'{len(rows_ref):,} validation spectra of {len(np.unique(mol)):,} molecules; mean normalized MAE over '
+             '11 properties (lower is better). Molecule-level bootstrap; every difference is paired.', '',
+             md_table(t), '', '\n'.join(f'_{c}_' for c in checks)]
+    return '\n'.join(lines), vs_real, vs_clean
+
+
+def gated_test1b_section():
+    """Test 1b for the gated round: vs. the released model (as stored) and gated - clean, paired by seed."""
+    per_run = pd.read_csv(GATED / 'test1b_finetune/finetune_metrics_per_run.csv')
+    g = per_run.groupby(['model', 'property', 'metric'])
+    summary = g.agg(mean=('value', 'mean'), std=('value', 'std'), n_seeds=('seed', 'nunique'),
+                    diff_mean=('diff', 'mean'), diff_std=('diff', 'std')).reset_index()
+    check = check_against(summary, pd.read_csv(GATED / 'test1b_finetune/finetune_metrics_summary.csv'),
+                          ['model', 'property', 'metric'], ['mean', 'std', 'diff_mean', 'diff_std'],
+                          'Test 1b recomputed vs. cluster file')
+
+    def t_interval(frame, mean_col, std_col, n_col):
+        t = frame[n_col].map(lambda n: T_975.get(int(n) - 1, 1.96))
+        half = t * frame[std_col] / np.sqrt(frame[n_col])
+        return frame[mean_col] - half, frame[mean_col] + half
+
+    summary['diff_lo'], summary['diff_hi'] = t_interval(summary, 'diff_mean', 'diff_std', 'n_seeds')
+    summary['verdict'] = [verdict(r.diff_mean, r.diff_lo, r.diff_hi, r.metric) for r in summary.itertuples()]
+    summary.to_csv(OUT / 'gated_test1b_finetune_summary_recomputed.csv', index=False)
+
+    # The effect of gating: per seed, gated_227k - clean_227k, then a t-interval over the 3 paired differences.
+    wide = per_run.pivot_table(index=['property', 'metric', 'seed'], columns='model', values='value').reset_index()
+    wide['d'] = wide['gated_227k'] - wide[GATED_REF]
+    gat = wide.groupby(['property', 'metric']).agg(diff_mean=('d', 'mean'), diff_std=('d', 'std'),
+                                                   n_seeds=('seed', 'nunique')).reset_index()
+    gat['diff_lo'], gat['diff_hi'] = t_interval(gat, 'diff_mean', 'diff_std', 'n_seeds')
+    gat['verdict'] = [verdict(r.diff_mean, r.diff_lo, r.diff_hi, r.metric) for r in gat.itertuples()]
+    gat.to_csv(OUT / 'gated_test1b_effect_of_gating.csv', index=False)
+
+    main = summary[summary.metric == 'mean_norm_MAE'][['model', 'n_seeds', 'mean', 'std', 'diff_mean',
+                                                       'diff_lo', 'diff_hi', 'verdict']]
+    gmain = gat[gat.metric == 'mean_norm_MAE'][['diff_mean', 'diff_std', 'diff_lo', 'diff_hi', 'verdict']]
+    seeds = wide[wide.metric == 'mean_norm_MAE'][['seed', GATED_REF, 'gated_227k', 'd']].sort_values('seed')
+    props = gat[(gat.metric == 'MAE')][['property', 'diff_mean', 'diff_lo', 'diff_hi', 'verdict']]
+    lines = ['## Gated round, Test 1b: fine-tuning (20 epochs, 3 seeds per backbone)', '',
+             'Mean normalized MAE on the validation fold (lower is better). '
+             'diff = model - released_ssl, paired by seed; 95% t-interval over the 3 seeds.', '',
+             md_table(main), '',
+             f'### The effect of gating: gated_227k - {GATED_REF}, paired by seed', '',
+             md_table(gmain), '', 'Per seed:', '', md_table(seeds, floatfmt='{:.5f}'), '',
+             '### Per property (MAE in real units), gating effect', '', md_table(props), '', f'_{check}_']
+    return '\n'.join(lines), summary, gat
+
+
+def gated_test2_section():
+    """Test 2 for the gated round: the cluster's two runs (vs. released, and paired vs. our ungated model)."""
+    real = pd.read_csv(GATED / 'test2_similarity/similarity_metrics.csv')
+    clean = pd.read_csv(GATED / 'paired_vs_clean_227k/similarity_metrics.csv')
+    for df in (real, clean):
+        df['verdict'] = [verdict(r.diff, r.diff_lo, r.diff_hi, r.metric) for r in df.itertuples()]
+
+    order = ['top1_same_mol', 'same_mol_auc', 'top1_tanimoto', 'top1_tanimoto_other_mol',
+             'spearman_random', 'spearman_stratified']
+    wide = real.pivot(index='metric', columns='model', values='value')
+    wide = wide.reindex([m for m in order if m in wide.index]).reset_index()
+
+    gat = clean[clean.model == 'gated_227k'][['metric', 'diff', 'diff_lo', 'diff_hi', 'verdict']]
+    gat = gat.set_index('metric').reindex([m for m in order if m in gat.metric.values]).reset_index()
+    n_worse = int((gat['diff'] < 0).sum())
+    n_sig = int((gat.verdict == 'worse').sum())
+    lines = ['## Gated round, Test 2: embedding similarity vs. molecular (Tanimoto) similarity', '',
+             'All metrics: higher is better. Bootstrap CIs come from the cluster (they need the 1024-d '
+             'embeddings, which are not stored here).', '',
+             md_table(wide), '',
+             f'### The effect of gating: gated_227k - {GATED_REF}, paired bootstrap (job 8372298)', '',
+             md_table(gat), '',
+             f'Gating is lower on {n_worse} of these {len(gat)} similarity metrics and clears the noise on '
+             f'{n_sig}. Counting the linear probe of Test 1a as well, it is lower on {n_worse + 1} of '
+             f'{len(gat) + 1}. With that many metrics and no multiple-comparison correction, read this as one '
+             'consistent direction rather than as independent findings.', '',
+             '### Differences vs. released_ssl', '',
+             md_table(real[real['diff'].notna()][['model', 'metric', 'diff', 'diff_lo', 'diff_hi', 'verdict']])]
+    return '\n'.join(lines), real, clean
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--n_boot', type=int, default=1000, help='bootstrap replicates for Test 1a (cluster: 1000)')
@@ -238,6 +394,14 @@ def main():
     t1b, _ = test1b_section()
     t2, sim = test2_section()
     parts += [t1a, t1b, t2, trend_section(probe, sim)]
+
+    if GATED.is_dir() and (GATED / 'validation/val_loss.csv').exists():
+        parts.append('# The 2026-12-16 round: the effect of gating at equal steps')
+        parts.append(gated_pretraining_section())
+        g1a, _, _ = gated_test1a_section(args.n_boot)
+        g1b, _, _ = gated_test1b_section()
+        g2, _, _ = gated_test2_section()
+        parts += [g1a, g1b, g2]
     text = '\n\n'.join(parts) + '\n'
     (OUT / 'summary.md').write_text(text)
     print(text)

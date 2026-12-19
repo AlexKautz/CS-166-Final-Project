@@ -1,0 +1,91 @@
+{
+  "split": {
+    "dataset": "GeMS_A10.hdf5",
+    "n_dataset": 23517534,
+    "n_val": 235175,
+    "n_val_batches": 918,
+    "seed": 3402,
+    "val_frac": 0.01,
+    "val_idx_sha256": "597538254995de0cade79dc3f0ecd1c0d3fb97750aced8be5de4bf714c68809c"
+  },
+  "results": [
+    {
+      "model": "released_ssl",
+      "global_step": 71500,
+      "ffn_type": "relu",
+      "ckpt_ro_w": 0.2,
+      "val_loss_w0.2": 2.594451968095758,
+      "val_loss_ckpt": 2.59445197439953,
+      "masked_peak_loss": 3.156716664907905,
+      "spec1_accuracy": 0.20714454352855682,
+      "ro_loss": 0.34539318084716797,
+      "minutes": 3.29,
+      "ckpt": "released_ssl_model.ckpt"
+    },
+    {
+      "model": "clean_227k",
+      "global_step": 227000,
+      "ffn_type": "relu",
+      "ckpt_ro_w": 0.2,
+      "val_loss_w0.2": 2.426385871608221,
+      "val_loss_ckpt": 2.4263859236226852,
+      "masked_peak_loss": 2.953393762358978,
+      "spec1_accuracy": 0.22739224135875702,
+      "ro_loss": 0.3183543086051941,
+      "minutes": 3.24,
+      "ckpt": "DreaMS_SSL_GeMS-A10_job7645801_ep19_step227000.ckpt"
+    },
+    {
+      "model": "clean_304k",
+      "global_step": 304000,
+      "ffn_type": "relu",
+      "ckpt_ro_w": 0.2,
+      "val_loss_w0.2": 2.3908627842606838,
+      "val_loss_ckpt": 2.3908627810653744,
+      "masked_peak_loss": 2.911095921538986,
+      "spec1_accuracy": 0.23149362206459045,
+      "ro_loss": 0.3099302351474762,
+      "minutes": 3.23,
+      "ckpt": "DreaMS_SSL_GeMS-A10_job7645801_ep26_step304000.ckpt"
+    },
+    {
+      "model": "clean_372k_final",
+      "global_step": 372000,
+      "ffn_type": "relu",
+      "ckpt_ro_w": 0.2,
+      "val_loss_w0.2": 2.367697639709814,
+      "val_loss_ckpt": 2.3676977142083198,
+      "masked_peak_loss": 2.883327612586448,
+      "spec1_accuracy": 0.23338694870471954,
+      "ro_loss": 0.3051777482032776,
+      "minutes": 3.24,
+      "ckpt": "DreaMS_SSL_GeMS-A10_job7645801_ep32_2026-12-02.ckpt"
+    },
+    {
+      "model": "gated_227k",
+      "global_step": 227000,
+      "ffn_type": "swiglu",
+      "ckpt_ro_w": 0.2,
+      "val_loss_w0.2": 2.416805676596278,
+      "val_loss_ckpt": 2.4168056842319037,
+      "masked_peak_loss": 2.942467523089193,
+      "spec1_accuracy": 0.23030899465084076,
+      "ro_loss": 0.31415829062461853,
+      "minutes": 3.62,
+      "ckpt": "DreaMS_SSL_GeMS-A10_job8244796_gated_swiglu_ep19_step227000.ckpt"
+    },
+    {
+      "model": "gated_295k_final",
+      "global_step": 295560,
+      "ffn_type": "swiglu",
+      "ckpt_ro_w": 0.2,
+      "val_loss_w0.2": 2.382117357664272,
+      "val_loss_ckpt": 2.3821174034999486,
+      "masked_peak_loss": 2.9008412694098613,
+      "spec1_accuracy": 0.23498907685279846,
+      "ro_loss": 0.3072217106819153,
+      "minutes": 3.62,
+      "ckpt": "DreaMS_SSL_GeMS-A10_job8244796_gated_swiglu_ep25_2026-12-15.ckpt"
+    }
+  ]
+}
