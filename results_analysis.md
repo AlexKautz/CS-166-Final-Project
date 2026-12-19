@@ -49,9 +49,11 @@ All numbers below come from the files in [`results/data/`](results/data/) and ca
 
 ```bash
 uv run results/analyze_results.py      # from the root of this branch; needs only numpy and pandas
+uv run results/make_figures.py         # redraws the eight figures in results/figures/
 ```
 
-The script writes [`results/output/summary.md`](results/output/summary.md) with every table in full.
+The script writes [`results/output/summary.md`](results/output/summary.md) with every table in full. The
+figures of the same numbers are in [`results/figures/`](results/figures/).
 
 ---
 
@@ -276,6 +278,8 @@ All six finished with exit code 0 and no errors. Locally,
 ```
 results/
 ├── analyze_results.py               statistics script (this document's numbers)
+├── make_figures.py                  draws the figures below from the same data
+├── figures/                         fig1-fig8 as PDF (fine-tuning, pre-training, effect of gating, ...)
 ├── output/                          written by the script
 │   ├── summary.md                   all tables in full, both rounds
 │   ├── test1a_probe_metrics_recomputed.csv
