@@ -148,6 +148,12 @@ The ungated model matches the released DreaMS after fine-tuning (+0.0001, interv
 3.4% worse than it (+0.0020, interval excludes 0). The gated block is also about 20% slower per step. So the gated
 model wins the objective it was trained on and loses every downstream test.
 
+The fine-tuning deficit is overfitting rather than a lower ceiling: all three models reach the same best error
+(0.058), but the gated one reaches it at epoch 4 instead of 6 and 9, and then rises twice as far by epoch 20. The
+reading in [`results_analysis.md`](results_analysis.md#3-vs-2b-does-gating-help) is that keeping the parameter
+count equal narrows the forward path of the block from 4·d to 8⁄3·d, and that this is the part that has to adapt to
+a new task, while the gate helps only with the task trained on.
+
 ## Change log
 
 - **2026-12-11.** Added the SwiGLU feed-forward block and `--ffn_type` (`layers.py`, `train_argparse.py`), the
@@ -161,3 +167,8 @@ model wins the objective it was trained on and loses every downstream test.
   Added `--reference` / `--out` to `probe.py` and `similarity.py` plus `2b_paired.sbatch`, so the frozen-embedding
   tests can be paired against the ungated model instead of the released one (job 8372298).
 - **2026-12-17.** All evaluation jobs finished with exit code 0. Results above and in `results_analysis.md`.
+- **2026-12-19.** The result files of the round were copied into `results/data/gated/`, `analyze_results.py` was
+  extended to cover it, and the eight figures in `results/figures/` were added.
+- **2026-12-21.** Added the overfitting evidence from the fine-tuning curves and the reading that follows from it
+  (`results_analysis.md`), and `results/report_section/`, which rebuilds the written section's figures and tables
+  from the committed data.

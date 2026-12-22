@@ -23,6 +23,7 @@ Extending DreaMS, a transformer for MS/MS spectra (Bushuiev et al., *Nature Biot
 |:---|:---|
 | [`results_analysis.md`](results_analysis.md) | Results of pre-training and evaluation for three models: released DreaMS, our trained DreaMS, and our trained DreaMS with the gated feed-forward network (done: gating did not help). Data in [`results/data/`](results/data/); recompute with `uv run results/analyze_results.py`. |
 | [`results/figures/`](results/figures/) | Eight figures of the results, drawn from the data files by [`results/make_figures.py`](results/make_figures.py) (`uv run results/make_figures.py`). |
+| [`results/report_section/`](results/report_section/) | The three figures and two tables used in the written report's results section, rebuilt from the same data files. |
 | [`cluster_fixes.md`](cluster_fixes.md) | Tour of the `cluster_fixes` branch: the code fixes and the Slurm jobs for pre-training and evaluation. |
 | [`gated_changes.md`](gated_changes.md) | Tour of the `gated` branch: the gated feed-forward network, what changed and how it was checked. |
 

@@ -40,7 +40,9 @@ Each comparison answers a different question:
   gap is small but outside the noise. Our pipeline reproduces DreaMS closely enough to serve as the baseline.
 - **3 vs. 2b:** the gated model wins on the objective it was trained on (val loss 2.417 against 2.426, measured on
   identical held-out spectra) and loses everywhere else. It is 3.3% worse after fine-tuning, and lower on 6 of the 7
-  frozen-embedding metrics. Nothing favours gating with an interval excluding 0.
+  frozen-embedding metrics. Nothing favours gating with an interval excluding 0. The fine-tuning deficit is
+  overfitting: all three models reach the same best error, and the gated one reaches it first and then rises
+  twice as far (section 3, Test 1b).
 - **3 vs. 1:** the gated model is 3.4% worse than the real DreaMS after fine-tuning, with an interval excluding 0,
   where our ungated model is level with it. That is the cleanest statement of the result, because the ungated model
   sits between them: the loss goes gated < clean < real, and the downstream quality goes the other way.
@@ -158,6 +160,21 @@ statements agree in sign and size.
 Per property, gating hurts most on AtomicLogP (R² 0.226 against 0.308 ungated) and aromatic-ring count
 (R² −0.121 against −0.022; both models are useless at this one). No property favours the gated model.
 
+**The gap is overfitting, not a lower ceiling.** Per epoch (mean of the 3 seeds, from the training logs in
+`test1b_finetune/runs/`), all three models bottom out at the same error, and the gated model's deficit appears
+only afterwards:
+
+| | 1 Real | 2b Ours, ungated | 3 Ours, gated |
+|:---|:---|:---|:---|
+| Best epoch | 9 | 6 | **4** |
+| Lowest mean norm. MAE | 0.0579 | 0.0580 | 0.0580 |
+| At epoch 20 (the reported number) | 0.0599 | 0.0600 | 0.0620 |
+| Rise from the minimum | +0.0020 | +0.0020 | **+0.0040** |
+
+The gated model reaches the common minimum first and then rises twice as far. Its reported 3.4% deficit is the
+end of that rise: it is not that the gated weights cannot reach the same error, but that they leave it sooner.
+The curves are plotted in [`fig6_finetune_curves.pdf`](results/figures/fig6_finetune_curves.pdf).
+
 ### Test 2: embedding similarity vs. molecular similarity
 
 | Metric (all ↑) | 1 Real | 2 Ours | 3 Ours, gated | Δ ours vs. real [95% CI] | Verdict | Δ gating [95% CI] | Verdict |
@@ -231,16 +248,34 @@ For the gated comparison this means:
 | 2 Similarity (ranking different molecules) | Spearman random −0.0097 [−0.0163, −0.0035] | **gating loses** |
 
 The result is a dissociation between the pre-training objective and downstream quality. The gated model predicts
-masked peaks better (loss 2.417 against 2.426, accuracy 23.0% against 22.7%) yet transfers worse. Two readings fit
-the evidence, and this project cannot separate them:
+masked peaks better (loss 2.417 against 2.426, accuracy 23.0% against 22.7%) yet transfers worse.
 
-1. **Capacity spent on the objective.** SwiGLU's extra multiplicative interaction may help fit the masked-peak task
-   in ways that do not generalize to molecular structure — better spectrum reconstruction, not better chemistry.
-2. **Fewer effective parameters per layer.** To keep the parameter count equal, the gated hidden size is 8/3·d
-   against 4·d, so the gated block is narrower. The comparison holds parameters fixed, not width.
+**The reading we settled on: gating makes the model less adaptable.** The fine-tuning curves (Test 1b above) show
+the gated model reaching the same minimum error as the other two, four epochs earlier, and then overfitting twice
+as fast. It is not short of capacity for the task; it leaves the good solution sooner. The structural explanation
+is the split of the hidden layer: to keep the parameter count equal, the path that carries information forward
+shrinks from 4·d to 8⁄3·d, two-thirds of its former width, and a gate is added beside it. The narrower path is what
+has to adapt to a new task, while the gate helps only with the task the model was trained on — which is exactly the
+pattern in the numbers: better pre-training loss, worse transfer.
+
+A second reading cannot be ruled out with this evidence, and the two are not exclusive: SwiGLU's multiplicative
+interaction may simply fit the masked-peak task in ways that do not generalize to molecular structure — better
+spectrum reconstruction, not better chemistry.
 
 Worth stating plainly in the report: the effect sizes are small (3.3% on fine-tuning, under 1% on most frozen
 metrics). The honest claim is "gating did not help and probably hurt slightly", not "gating breaks the model".
+
+### What would follow from this
+
+Neither question is answered here; both are one pre-training run each.
+
+- **Change the widths.** Gate without shrinking the matrices (4·d kept, a third matrix added: about 1.5× the
+  feed-forward weights, ≈25% more parameters in the whole model), or split the hidden layer unevenly, so the
+  forward path stays wide and only the gate is narrow. If adaptability lives in the forward path, both should
+  recover the loss in fine-tuning while keeping the better pre-training loss.
+- **Is it the data or the architecture?** Check whether the same dissociation appears in a language transformer,
+  such as the T5 of Shazeer (2020) where SwiGLU helped, or whether something about mass spectra triggers it.
+  Model size is the other axis: this is a 116 M-parameter model.
 
 ### Limitations
 
@@ -280,6 +315,7 @@ results/
 ├── analyze_results.py               statistics script (this document's numbers)
 ├── make_figures.py                  draws the figures below from the same data
 ├── figures/                         fig1-fig8 as PDF (fine-tuning, pre-training, effect of gating, ...)
+├── report_section/                  the written section's 3 figures and 2 tables, from the same data
 ├── output/                          written by the script
 │   ├── summary.md                   all tables in full, both rounds
 │   ├── test1a_probe_metrics_recomputed.csv

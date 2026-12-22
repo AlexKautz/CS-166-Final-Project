@@ -1,0 +1,13 @@
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Metric & Original & Ours, & Ours, & Gated $-$ & 95\% interval \\
+ & DreaMS & ungated & gated & ungated & of the difference \\
+\midrule
+Spearman, random pairs & 0.181 & \textbf{0.183} & 0.173 & $-0.0097$$^{*}$ & [$-0.0163$, $-0.0035$] \\
+Spearman, stratified pairs & \textbf{0.676} & 0.671 & \textbf{0.676} & $+0.0055$ & [$-0.0054$, $+0.0155$] \\
+Same-molecule AUC & \textbf{0.974} & 0.973 & 0.971 & $-0.0017$$^{*}$ & [$-0.0029$, $-0.0004$] \\
+Top-1 same molecule & \textbf{0.883} & 0.877 & 0.875 & $-0.0020$ & [$-0.0040$, $+0.0001$] \\
+Top-1 Tanimoto & \textbf{0.925} & 0.919 & 0.917 & $-0.0024$$^{*}$ & [$-0.0039$, $-0.0010$] \\
+Top-1 Tanimoto, other molecules & \textbf{0.322} & 0.320 & 0.317 & $-0.0038$ & [$-0.0073$, $+0.0001$] \\
+\bottomrule
+\end{tabular}
